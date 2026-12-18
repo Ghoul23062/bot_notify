@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import crud
 from app.db.models import User, UserSettings
-from app.utils.datetime_utils import get_tz
+from app.utils.datetime_utils import is_valid_timezone, resolve_timezone_input
 
 
 async def get_or_register_user(
@@ -19,12 +19,11 @@ async def get_or_register_user(
 
 
 async def set_user_timezone(session: AsyncSession, user_id: int, tz_name: str) -> bool:
-    """Validate and set user's preferred timezone string."""
-    try:
-        get_tz(tz_name)
-    except Exception:
+    """Strictly validate (or resolve alias) and set user's preferred timezone string."""
+    resolved = resolve_timezone_input(tz_name)
+    if not resolved or not is_valid_timezone(resolved):
         return False
-    await crud.update_user_settings(session, user_id, timezone=tz_name)
+    await crud.update_user_settings(session, user_id, timezone=resolved)
     return True
 
 

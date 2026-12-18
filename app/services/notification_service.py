@@ -1,14 +1,21 @@
-"""Notification delivery service with quiet hours support and Telegram API handling."""
+"""Notification delivery service with quiet hours, global toggle, and HTML-safe Telegram messaging."""
 
 import logging
-import datetime
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import crud
 from app.db.models import Reminder, User
-from app.utils.datetime_utils import to_local, is_in_quiet_hours, adjust_for_quiet_hours, utc_now, to_utc
+from app.utils.datetime_utils import (
+    escape_html,
+    format_clock_time,
+    to_local,
+    is_in_quiet_hours,
+    adjust_for_quiet_hours,
+    utc_now,
+    to_utc,
+)
 from app.bot.keyboards.inline import get_notification_actions_keyboard
 
 logger = logging.getLogger(__name__)
@@ -19,13 +26,23 @@ async def deliver_reminder_notification(
     session: AsyncSession,
     reminder: Reminder,
     user: User
-) -> bool:
+) -> str:
     """
     Deliver reminder notification to Telegram user.
-    Checks quiet hours and handles errors.
+    Returns one of:
+      - "SENT": successfully delivered
+      - "DELAYED": shifted to end of quiet hours (keep reminder ACTIVE at new due_at)
+      - "SKIPPED_DISABLED": user disabled global notifications
+      - "FAILED": Telegram API error
     """
-    settings = user.settings
+    settings = user.settings if user else None
     user_tz = settings.timezone if settings else "Europe/Moscow"
+    time_fmt = settings.time_format if settings else "24h"
+
+    if settings and not settings.notifications_enabled:
+        logger.info(f"Skipping notification for reminder {reminder.id}: user disabled notifications.")
+        return "SKIPPED_DISABLED"
+
     now_utc = utc_now()
     now_local = to_local(now_utc, user_tz)
 
@@ -34,22 +51,22 @@ async def deliver_reminder_notification(
     if settings and settings.quiet_hours_enabled:
         if is_in_quiet_hours(now_local, settings.quiet_start, settings.quiet_end):
             if settings.quiet_action == "delay":
-                # Shift due_at to end of quiet hours
-                shifted_local = adjust_for_quiet_hours(now_local, settings.quiet_end)
+                shifted_local = adjust_for_quiet_hours(now_local, settings.quiet_end or "07:00")
                 shifted_utc = to_utc(shifted_local, user_tz)
                 await crud.update_reminder_due_at(session, reminder.id, shifted_utc, status="ACTIVE")
-                logger.info(f"Reminder {reminder.id} shifted to quiet_end: {shifted_local}")
-                return True
-            else:  # "silent"
+                logger.info(f"Reminder {reminder.id} delayed until quiet_end: {shifted_local}")
+                return "DELAYED"
+            else:
                 disable_sound = True
 
     due_local = to_local(reminder.due_at, user_tz)
-    time_str = due_local.strftime("%H:%M")
+    time_str = format_clock_time(due_local, time_fmt)
+    rec_line = "\n🔁 <i>Повторяющееся</i>" if reminder.is_recurring else ""
 
     text_msg = (
         f"🔔 <b>НАПОМИНАНИЕ</b>\n\n"
-        f"{reminder.text}\n\n"
-        f"⏰ {time_str}"
+        f"<b>{escape_html(reminder.text)}</b>\n\n"
+        f"⏰ {time_str}{rec_line}"
     )
 
     reply_markup = get_notification_actions_keyboard(reminder.id)
@@ -62,7 +79,6 @@ async def deliver_reminder_notification(
             parse_mode="HTML",
             disable_notification=disable_sound
         )
-        # Log successful delivery
         await crud.create_notification_log(
             session=session,
             reminder_id=reminder.id,
@@ -70,7 +86,7 @@ async def deliver_reminder_notification(
             scheduled_at=reminder.due_at,
             status="SENT"
         )
-        return True
+        return "SENT"
     except TelegramAPIError as e:
         logger.error(f"Failed to send Telegram notification for reminder {reminder.id}: {e}")
         await crud.create_notification_log(
@@ -81,4 +97,4 @@ async def deliver_reminder_notification(
             status="FAILED",
             error_message=str(e)
         )
-        return False
+        return "FAILED"
