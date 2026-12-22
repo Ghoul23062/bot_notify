@@ -9,11 +9,12 @@
       sub: "Розумний планер",
       hi: (n) => `Привіт, ${n} 👋`,
       heroTitle: "План на сьогодні",
-      heroAllClear: "Усі задачі на сьогодні виконано ✨",
-      heroRemaining: (n) => `Залишилось задач на сьогодні: ${n}`,
-      kpiToday: "сьогодні",
+      heroNoTasks: "На сьогодні задач немає — відпочивайте ✨",
+      heroAllClear: "Усі задачі на сьогодні виконано! 🎉",
+      heroRemaining: (n) => `Залишилось на сьогодні: ${n}`,
+      kpiToday: "залишилось",
       kpiDone: "виконано",
-      kpiActive: "активних",
+      kpiActive: "усього",
       smartPh: "Напишіть: «24 грудня о 20:00 зустріч»…",
       previewFound: (w, cd, rec) => `✨ ${w}${cd ? ` • ${cd}` : ""}${rec ? ` • 🔁 ${rec}` : ""}`,
       calendar: "Календар (14 днів)",
@@ -40,6 +41,7 @@
       pausedTag: "⏸ На паузі",
       snoozedTag: "💤 Відкладено",
       overdueTag: "⚡ Прострочено",
+      doneTodayTag: "✅ Виконано сьогодні",
       newTitle: "Нове нагадування",
       editTitle: "Редагувати нагадування",
       lblText: "Про що нагадати?",
@@ -86,11 +88,12 @@
       sub: "Умный планер",
       hi: (n) => `Привет, ${n} 👋`,
       heroTitle: "План на сегодня",
-      heroAllClear: "Все задачи на сегодня выполнены ✨",
-      heroRemaining: (n) => `Осталось задач на сегодня: ${n}`,
-      kpiToday: "сегодня",
+      heroNoTasks: "На сегодня задач нет — отдыхайте ✨",
+      heroAllClear: "Все задачи на сегодня выполнены! 🎉",
+      heroRemaining: (n) => `Осталось на сегодня: ${n}`,
+      kpiToday: "осталось",
       kpiDone: "выполнено",
-      kpiActive: "активных",
+      kpiActive: "всего",
       smartPh: "Напишите: «24 декабря в 20:00 встреча»…",
       previewFound: (w, cd, rec) => `✨ ${w}${cd ? ` • ${cd}` : ""}${rec ? ` • 🔁 ${rec}` : ""}`,
       calendar: "Календарь (14 дней)",
@@ -117,6 +120,7 @@
       pausedTag: "⏸ На паузе",
       snoozedTag: "💤 Отложено",
       overdueTag: "⚡ Просрочено",
+      doneTodayTag: "✅ Выполнено сегодня",
       newTitle: "Новое напоминание",
       editTitle: "Редактировать напоминание",
       lblText: "О чём напомнить?",
@@ -245,24 +249,29 @@
     const cfg = appState.settings;
     const clk = appState.clock;
 
-    // Header
+    // Header (compact city pill so it never wraps onto 2 lines)
     $("greetingSub").textContent = s.sub;
     $("greetingTitle").textContent = s.hi(appState.user.first_name);
-    $("tzPillLabel").textContent = cfg.timezone_short;
+    $("tzPillLabel").textContent = cfg.timezone_short.replace(/\s*\([^)]*\)/, "");
     $("tzPillClock").textContent = clk.now_time_display;
 
-    // Progress Ring
+    // Progress Ring (0% when no tasks today; 100% only when today's tasks > 0 and all done)
     const totalToday = st.today_total_count;
     const doneToday = st.completed_today_count;
-    const pct = totalToday === 0 ? 100 : Math.min(100, Math.round((doneToday / totalToday) * 100));
+    const pct = totalToday === 0 ? 0 : Math.min(100, Math.round((doneToday / totalToday) * 100));
     const circumference = 194.78;
     const offset = circumference - (pct / 100) * circumference;
     $("progressArc").style.strokeDashoffset = String(offset);
     $("ringPercent").textContent = `${pct}%`;
 
     $("heroHeadline").textContent = s.heroTitle;
-    $("heroSubtitle").textContent =
-      st.today_remaining_count === 0 ? s.heroAllClear : s.heroRemaining(st.today_remaining_count);
+    if (totalToday === 0) {
+      $("heroSubtitle").textContent = s.heroNoTasks;
+    } else if (st.today_remaining_count === 0) {
+      $("heroSubtitle").textContent = s.heroAllClear;
+    } else {
+      $("heroSubtitle").textContent = s.heroRemaining(st.today_remaining_count);
+    }
 
     $("kpiToday").textContent = String(st.today_remaining_count);
     $("kpiTodayLbl").textContent = s.kpiToday;
@@ -393,7 +402,13 @@
   }
 
   function getFilteredReminders() {
-    let source = activeTab === "completed" ? appState.completed_reminders : appState.reminders;
+    let source;
+    if (activeTab === "completed") {
+      const recDoneToday = appState.reminders.filter((r) => r.completed_today);
+      source = [...recDoneToday, ...appState.completed_reminders];
+    } else {
+      source = appState.reminders;
+    }
 
     if (activeTab === "today") {
       source = source.filter((r) => r.is_today && (r.status === "ACTIVE" || r.status === "SNOOZED"));
@@ -442,14 +457,15 @@
     }
 
     for (const r of items) {
-      const isCompleted = r.status === "COMPLETED";
+      const isOneTimeCompleted = r.status === "COMPLETED";
+      const isChecked = isOneTimeCompleted || Boolean(r.completed_today);
       const isPaused = r.status === "PAUSED";
       const card = document.createElement("div");
       card.className = [
         "rem-card",
-        isCompleted ? "is-completed" : "",
+        isOneTimeCompleted ? "is-completed" : "",
         isPaused ? "is-paused" : "",
-        r.is_urgent ? "is-urgent" : "",
+        r.is_urgent && !isChecked ? "is-urgent" : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -457,10 +473,10 @@
       const mainRow = document.createElement("div");
       mainRow.className = "rem-main-row";
 
-      // Check Button
+      // Check Button (toggles complete / undo for both one-time and recurring tasks!)
       const checkBtn = document.createElement("button");
       checkBtn.type = "button";
-      checkBtn.className = `check-btn${isCompleted ? " checked" : ""}`;
+      checkBtn.className = `check-btn${isChecked ? " checked" : ""}`;
       checkBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
       checkBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
@@ -469,7 +485,7 @@
         try {
           const res = await apiCall(`/api/reminders/${r.id}/complete`, "POST");
           appState = res.state;
-          showToast(isCompleted ? L().toastRestored : L().toastDone);
+          showToast(isChecked ? L().toastRestored : L().toastDone);
           renderAll();
         } catch (_) {}
       });
@@ -494,12 +510,17 @@
       whenSpan.textContent = `🗓 ${r.when_label}`;
       meta.appendChild(whenSpan);
 
-      if (r.countdown && !isCompleted && !isPaused) {
+      if (r.completed_today && r.is_recurring) {
+        const donePill = document.createElement("span");
+        donePill.className = "meta-pill recurring";
+        donePill.textContent = s.doneTodayTag;
+        meta.appendChild(donePill);
+      } else if (r.countdown && !isOneTimeCompleted && !isPaused) {
         const cdPill = document.createElement("span");
         cdPill.className = `meta-pill ${r.is_urgent ? "urgent" : "countdown"}`;
         cdPill.textContent = `⏳ ${r.countdown}`;
         meta.appendChild(cdPill);
-      } else if (r.is_overdue && !isCompleted) {
+      } else if (r.is_overdue && !isOneTimeCompleted) {
         const ovPill = document.createElement("span");
         ovPill.className = "meta-pill overdue";
         ovPill.textContent = s.overdueTag;
@@ -537,7 +558,7 @@
         const snoozeGrp = document.createElement("div");
         snoozeGrp.className = "snooze-mini-group";
 
-        if (!isCompleted) {
+        if (!isOneTimeCompleted) {
           for (const [lbl, preset] of [
             [s.snooze10, "+10m"],
             [s.snooze1h, "+1h"],
@@ -561,7 +582,7 @@
         const manageGrp = document.createElement("div");
         manageGrp.className = "manage-mini-group";
 
-        if (!isCompleted) {
+        if (!isOneTimeCompleted) {
           const editBtn = document.createElement("button");
           editBtn.type = "button";
           editBtn.className = "mini-btn";
@@ -570,7 +591,7 @@
           manageGrp.appendChild(editBtn);
         }
 
-        if (r.is_recurring && !isCompleted) {
+        if (r.is_recurring && !isOneTimeCompleted) {
           const pauseBtn = document.createElement("button");
           pauseBtn.type = "button";
           pauseBtn.className = "mini-btn";
@@ -948,6 +969,22 @@
 
   // --- Bootstrap ---
 
+  function tickLiveClock() {
+    if (!appState || !appState.settings) return;
+    try {
+      const tz = appState.settings.timezone || "Europe/Kyiv";
+      const hour12 = appState.settings.time_format === "12h";
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12,
+      });
+      const str = fmt.format(new Date()).toUpperCase();
+      $("tzPillClock").textContent = str;
+    } catch (_) {}
+  }
+
   async function init() {
     applyTelegramTheme();
     bindEvents();
@@ -964,6 +1001,7 @@
       $("splash").classList.add("hidden");
       $("appShell").classList.remove("hidden");
       renderAll();
+      setInterval(tickLiveClock, 15000);
     } catch (_) {
       $("splash").classList.add("hidden");
       $("externalGuard").classList.remove("hidden");

@@ -95,8 +95,8 @@ async def create_new_reminder(
 
 async def mark_reminder_completed(session: AsyncSession, reminder_id: int, user_tz: str) -> Optional[Reminder]:
     """
-    Mark reminder completed. If recurring, ensure next occurrence is scheduled.
-    Avoids double-advancing if scheduler already advanced due_at upon delivery.
+    Mark reminder completed. If recurring, advance to next occurrence and record completed_at.
+    Avoids double-advancing if scheduler already moved due_at to a future date after sending today's alert.
     """
     reminder = await crud.get_reminder_by_id(session, reminder_id)
     if not reminder:
@@ -105,20 +105,33 @@ async def mark_reminder_completed(session: AsyncSession, reminder_id: int, user_
     now_utc = utc_now()
 
     if reminder.is_recurring and reminder.recurrence_rule:
-        # If due_at is already in the future and active (i.e. scheduler already advanced it upon sending notification)
-        if reminder.due_at > now_utc and reminder.status == "ACTIVE":
+        now_local = to_local(now_utc, user_tz)
+        due_local = to_local(reminder.due_at, user_tz)
+        is_subdaily = reminder.recurrence_rule.startswith("INTERVAL;HOURS=")
+
+        # If scheduler already advanced due_at to a future calendar day (e.g. tomorrow), only stamp completed_at
+        if not is_subdaily and due_local.date() > now_local.date() and reminder.status == "ACTIVE":
             reminder.completed_at = now_utc
+            reminder.updated_at = now_utc
             await session.commit()
             return reminder
 
-        # If due_at is in the past, currently due, or snoozed, advance to next occurrence
+        # Otherwise (due today, past due, snoozed, or sub-daily interval), advance to next future occurrence
         next_due_utc = calculate_next_occurrence(reminder.due_at, reminder.recurrence_rule, user_tz)
+        safety = 0
+        while next_due_utc and next_due_utc <= now_utc and safety < 500:
+            next_due_utc = calculate_next_occurrence(next_due_utc, reminder.recurrence_rule, user_tz)
+            safety += 1
+
         if next_due_utc:
-            # Check if recurrence end date reached
             if reminder.recurrence_end_at and next_due_utc > reminder.recurrence_end_at:
                 return await crud.update_reminder_status(session, reminder_id, "COMPLETED")
-            else:
-                return await crud.update_reminder_due_at(session, reminder_id, next_due_utc, status="ACTIVE")
+            reminder.due_at = next_due_utc
+            reminder.status = "ACTIVE"
+            reminder.completed_at = now_utc
+            reminder.updated_at = now_utc
+            await session.commit()
+            return reminder
 
     return await crud.update_reminder_status(session, reminder_id, "COMPLETED")
 

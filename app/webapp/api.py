@@ -75,16 +75,21 @@ def _serialize_reminder(
     is_live = reminder.status in ("ACTIVE", "SNOOZED")
 
     diff_sec = (due_local.replace(tzinfo=None) - now_local.replace(tzinfo=None)).total_seconds()
+    rule = reminder.recurrence_rule or ""
+    is_subdaily = bool(reminder.is_recurring and rule.startswith("INTERVAL;HOURS="))
     completed_today = False
     if reminder.completed_at:
         comp_local = to_local(reminder.completed_at, user_tz)
-        completed_today = (comp_local.date() == now_local.date())
+        if comp_local.date() == now_local.date():
+            if reminder.status == "COMPLETED":
+                completed_today = True
+            elif reminder.is_recurring and (is_subdaily or due_local.date() > now_local.date()):
+                completed_today = True
 
     rec_type = "none"
     rec_weekdays: List[str] = []
     rec_month_day = due_local.day
     rec_interval_hours = 2
-    rule = reminder.recurrence_rule or ""
     if reminder.is_recurring and rule:
         if rule == "DAILY":
             rec_type = "daily"
@@ -198,10 +203,10 @@ async def build_bootstrap_state(session: AsyncSession, user: User) -> Dict[str, 
     today_live = [r for r in active_live if r["is_today"]]
     recurring_items = [r for r in serialized_active if r["is_recurring"]]
 
-    # Count tasks completed today (both one-time completed today + recurring completed today)
-    completed_today_count = sum(1 for r in serialized_completed if r["completed_today"]) + sum(
-        1 for r in serialized_active if r["completed_today"]
-    )
+    # Count tasks completed today (one-time completed today + recurring completed today)
+    recurring_done_today = [r for r in serialized_active if r["completed_today"]]
+    completed_today_count = sum(1 for r in serialized_completed if r["completed_today"]) + len(recurring_done_today)
+    completed_tab_total = len(serialized_completed) + len(recurring_done_today)
 
     presets_source = TIMEZONE_PRESETS_UK if lang == "uk" else TIMEZONE_PRESETS
     norm_tz = "Europe/Kyiv" if user_tz == "Europe/Kiev" else user_tz
@@ -238,7 +243,7 @@ async def build_bootstrap_state(session: AsyncSession, user: User) -> Dict[str, 
             "completed_today_count": completed_today_count,
             "today_total_count": len(today_live) + completed_today_count,
             "recurring_count": len(recurring_items),
-            "completed_recent_count": len(serialized_completed),
+            "completed_recent_count": completed_tab_total,
         },
         "reminders": serialized_active,
         "completed_reminders": serialized_completed,
@@ -467,14 +472,37 @@ async def api_complete_reminder(request: web.Request) -> web.Response:
             return web.json_response({"ok": False, "error": "not_found"}, status=404)
 
         user_tz = user.settings.timezone if user.settings else settings.default_timezone
+        now_u = utc_now()
+        now_local = to_local(now_u, user_tz)
+        due_local = to_local(reminder.due_at, user_tz)
+        is_subdaily = bool(reminder.is_recurring and (reminder.recurrence_rule or "").startswith("INTERVAL;HOURS="))
+        rec_done_today = bool(
+            reminder.is_recurring
+            and reminder.completed_at
+            and to_local(reminder.completed_at, user_tz).date() == now_local.date()
+            and (is_subdaily or due_local.date() > now_local.date())
+        )
 
         if reminder.status == "COMPLETED":
             # Restore completed one-time task to active (+1h if past due so it doesn't immediately fire)
-            now_u = utc_now()
             new_due = reminder.due_at if reminder.due_at > now_u else (now_u + datetime.timedelta(hours=1))
             reminder.due_at = new_due
             reminder.status = "ACTIVE"
             reminder.completed_at = None
+            reminder.updated_at = now_u
+            await session.commit()
+        elif rec_done_today:
+            # Undo today's completion on a recurring task: clear completed_at and restore today's slot if still ahead
+            today_slot_local = now_local.replace(
+                hour=due_local.hour,
+                minute=due_local.minute,
+                second=0,
+                microsecond=0,
+            )
+            if today_slot_local > now_local:
+                reminder.due_at = to_utc(today_slot_local, user_tz)
+            reminder.completed_at = None
+            reminder.status = "ACTIVE"
             reminder.updated_at = now_u
             await session.commit()
         else:

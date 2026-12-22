@@ -192,3 +192,84 @@ async def test_webapp_static_and_full_rest_api_flow(monkeypatch):
         assert r_del.status == 200
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_daily_recurring_check_and_uncheck_progress_math(monkeypatch):
+    """
+    Exact reproduction of user's iPhone scenario:
+    1 daily recurring reminder due later today (23:55) + 1 future one-time reminder (in 2 days).
+    - Initial: today_remaining=1, completed_today=0, today_total=1 (0%)
+    - Check daily reminder: advances to tomorrow, today_remaining=0, completed_today=1, today_total=1 (100%, NOT 50%!)
+    - Uncheck daily reminder: restores to today 23:55, today_remaining=1, completed_today=0, today_total=1 (back to 0%!)
+    """
+    import datetime as dt_mod
+    from app.utils.datetime_utils import utc_now, to_local
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    test_session_maker = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr("app.webapp.api.AsyncSessionLocal", test_session_maker)
+
+    app = create_web_app()
+    init_header = {"X-Telegram-Init-Data": _make_signed_init_data(settings.bot_token, user_id=888111)}
+
+    now_kyiv = to_local(utc_now(), "Europe/Kyiv")
+    today_str = now_kyiv.strftime("%Y-%m-%d")
+    after_tmr_str = (now_kyiv + dt_mod.timedelta(days=2)).strftime("%Y-%m-%d")
+
+    async with TestClient(TestServer(app)) as client:
+        # Create daily recurring due at 23:59 today
+        r1 = await client.post(
+            "/api/reminders",
+            headers=init_header,
+            json={
+                "text": "випити вітаміни",
+                "date": today_str,
+                "time": "23:59",
+                "recurrence_type": "daily",
+            },
+        )
+        vit_id = (await r1.json())["created_id"]
+
+        # Create future one-time reminder in 2 days
+        r2 = await client.post(
+            "/api/reminders",
+            headers=init_header,
+            json={
+                "text": "25 числа на збаразьку29а на 10 ранку",
+                "date": after_tmr_str,
+                "time": "20:00",
+                "recurrence_type": "none",
+            },
+        )
+        st_initial = (await r2.json())["state"]["stats"]
+        assert st_initial["active_count"] == 2
+        assert st_initial["today_remaining_count"] == 1
+        assert st_initial["completed_today_count"] == 0
+        assert st_initial["today_total_count"] == 1
+
+        # Tap checkbox to COMPLETE daily reminder early today -> must become 0 remaining / 1 done (100%, NOT 50%!)
+        r_check = await client.post(f"/api/reminders/{vit_id}/complete", headers=init_header)
+        state_checked = (await r_check.json())["state"]
+        st_checked = state_checked["stats"]
+        assert st_checked["today_remaining_count"] == 0
+        assert st_checked["completed_today_count"] == 1
+        assert st_checked["today_total_count"] == 1
+        vit_card = next(x for x in state_checked["reminders"] if x["id"] == vit_id)
+        assert vit_card["completed_today"] is True
+
+        # Tap checkbox AGAIN to UNCHECK / UNDO -> must drop back to 1 remaining / 0 done (0%!)
+        r_uncheck = await client.post(f"/api/reminders/{vit_id}/complete", headers=init_header)
+        state_unchecked = (await r_uncheck.json())["state"]
+        st_unchecked = state_unchecked["stats"]
+        assert st_unchecked["today_remaining_count"] == 1
+        assert st_unchecked["completed_today_count"] == 0
+        assert st_unchecked["today_total_count"] == 1
+        vit_card_after = next(x for x in state_unchecked["reminders"] if x["id"] == vit_id)
+        assert vit_card_after["completed_today"] is False
+        assert vit_card_after["due_date"] == today_str
+
+    await engine.dispose()
+
