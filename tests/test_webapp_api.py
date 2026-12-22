@@ -1,0 +1,194 @@
+"""End-to-end tests for Telegram Mini App cryptographic auth, static SPA serving, and REST API."""
+
+import hmac
+import json
+import time
+import hashlib
+from urllib.parse import urlencode
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+
+from app.config import settings
+from app.db.database import Base
+from app.main import create_web_app
+from app.webapp.auth import validate_telegram_init_data
+
+
+def _make_signed_init_data(
+    bot_token: str,
+    user_id: int = 777001,
+    first_name: str = "Назар",
+    auth_date: int | None = None,
+) -> str:
+    """Build valid Telegram.WebApp.initData signed with official HMAC-SHA256 algorithm."""
+    ts = str(auth_date if auth_date is not None else int(time.time()))
+    user_json = json.dumps(
+        {"id": user_id, "first_name": first_name, "username": "nazar_test", "language_code": "uk"},
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    params = {
+        "auth_date": ts,
+        "query_id": "AAHdF6IQAAAAAN0XohDhrOrc",
+        "user": user_json,
+    }
+    data_check_string = "\n".join(f"{k}={params[k]}" for k in sorted(params.keys()))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
+    sig = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    params["hash"] = sig
+    return urlencode(params)
+
+
+def test_telegram_init_data_signature_and_expiry():
+    token = "123456:TEST_SECRET_BOT_TOKEN"
+    valid = _make_signed_init_data(token, user_id=42, first_name="Назар")
+    parsed = validate_telegram_init_data(valid, token)
+    assert parsed is not None
+    assert parsed["id"] == 42
+    assert parsed["first_name"] == "Назар"
+
+    # Wrong bot token must fail
+    assert validate_telegram_init_data(valid, "999999:WRONG_TOKEN") is None
+
+    # Tampered payload must fail
+    tampered = valid.replace("42", "43")
+    assert validate_telegram_init_data(tampered, token) is None
+
+    # Expired auth_date (>24h ago) must fail
+    expired = _make_signed_init_data(token, user_id=42, auth_date=int(time.time()) - 90000)
+    assert validate_telegram_init_data(expired, token, max_age_seconds=86400) is None
+
+
+@pytest.mark.asyncio
+async def test_webapp_static_and_full_rest_api_flow(monkeypatch):
+    # Isolate Mini App API onto an in-memory SQLite engine
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    test_session_maker = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr("app.webapp.api.AsyncSessionLocal", test_session_maker)
+
+    app = create_web_app()
+    init_header = {"X-Telegram-Init-Data": _make_signed_init_data(settings.bot_token)}
+
+    async with TestClient(TestServer(app)) as client:
+        # 1. Static files serve properly
+        r_html = await client.get("/app")
+        assert r_html.status == 200
+        html_text = await r_html.text()
+        assert "telegram-web-app.js" in html_text
+        assert "editorDialog" in html_text
+
+        r_css = await client.get("/app/styles.css")
+        assert r_css.status == 200
+
+        r_js = await client.get("/app/app.js")
+        assert r_js.status == 200
+
+        # 2. Unauthorized API request is rejected with 401
+        r_unauth = await client.get("/api/bootstrap")
+        assert r_unauth.status == 401
+
+        # 3. Authenticated bootstrap creates user with Ukrainian & Europe/Kyiv defaults
+        r_boot = await client.get("/api/bootstrap", headers=init_header)
+        assert r_boot.status == 200
+        boot = await r_boot.json()
+        assert boot["ok"] is True
+        assert boot["state"]["settings"]["language"] == "uk"
+        assert boot["state"]["stats"]["active_count"] == 0
+
+        # 4. Live NLP parse preview works in Ukrainian
+        r_prev = await client.post(
+            "/api/parse-preview",
+            headers=init_header,
+            json={"text": "щодня о 21:00 випити вітаміни"},
+        )
+        assert r_prev.status == 200
+        prev = await r_prev.json()
+        assert prev["found"] is True
+        assert prev["is_recurring"] is True
+        assert prev["clean_text"] == "випити вітаміни"
+
+        # 5. Create via smart NLP input
+        r_create_smart = await client.post(
+            "/api/reminders",
+            headers=init_header,
+            json={"smart_text": "завтра о 15:00 зателефонувати мамі"},
+        )
+        assert r_create_smart.status == 200
+        cs_data = await r_create_smart.json()
+        rem1_id = cs_data["created_id"]
+        assert cs_data["state"]["stats"]["active_count"] == 1
+
+        # 6. Create via visual structured picker (weekly multi-day)
+        r_create_vis = await client.post(
+            "/api/reminders",
+            headers=init_header,
+            json={
+                "text": "🏋️ Тренування",
+                "date": "2027-01-10",
+                "time": "18:30",
+                "recurrence_type": "weekly",
+                "weekdays": ["MO", "WE", "FR"],
+            },
+        )
+        assert r_create_vis.status == 200
+        cv_data = await r_create_vis.json()
+        rem2_id = cv_data["created_id"]
+        assert cv_data["state"]["stats"]["recurring_count"] == 1
+
+        # 7. Edit & pause recurring reminder
+        r_patch = await client.patch(
+            f"/api/reminders/{rem2_id}",
+            headers=init_header,
+            json={"text": "🏋️ Спортзал", "toggle_pause": True},
+        )
+        assert r_patch.status == 200
+        patched_items = (await r_patch.json())["state"]["reminders"]
+        rem2_obj = next(x for x in patched_items if x["id"] == rem2_id)
+        assert rem2_obj["text"] == "🏋️ Спортзал"
+        assert rem2_obj["status"] == "PAUSED"
+
+        # 8. Snooze & Complete & Restore one-time reminder
+        r_snz = await client.post(
+            f"/api/reminders/{rem1_id}/snooze",
+            headers=init_header,
+            json={"preset": "+10m"},
+        )
+        assert r_snz.status == 200
+
+        r_comp = await client.post(f"/api/reminders/{rem1_id}/complete", headers=init_header)
+        assert r_comp.status == 200
+        comp_state = (await r_comp.json())["state"]
+        assert comp_state["stats"]["completed_today_count"] == 1
+
+        # Restore back to active
+        r_rest = await client.post(f"/api/reminders/{rem1_id}/complete", headers=init_header)
+        assert r_rest.status == 200
+        assert (await r_rest.json())["state"]["stats"]["completed_recent_count"] == 0
+
+        # 9. Update settings (Polish timezone + quiet hours + switch language)
+        r_set = await client.patch(
+            "/api/settings",
+            headers=init_header,
+            json={
+                "timezone": "Варшава",
+                "quiet_hours_enabled": True,
+                "quiet_start": "22:30",
+                "quiet_end": "07:30",
+                "quiet_action": "delay",
+                "language": "ru",
+            },
+        )
+        assert r_set.status == 200
+        new_cfg = (await r_set.json())["state"]["settings"]
+        assert new_cfg["timezone"] == "Europe/Warsaw"
+        assert new_cfg["language"] == "ru"
+        assert new_cfg["quiet_action"] == "delay"
+
+        # 10. Delete reminder
+        r_del = await client.delete(f"/api/reminders/{rem1_id}", headers=init_header)
+        assert r_del.status == 200
+
+    await engine.dispose()

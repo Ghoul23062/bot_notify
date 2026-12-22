@@ -9,6 +9,7 @@ from typing import Optional
 
 import httpx
 from aiogram import Bot, Dispatcher
+from aiogram.types import MenuButtonWebApp, WebAppInfo
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
@@ -20,6 +21,7 @@ from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.user_middleware import UserMiddleware
 from app.bot.handlers import setup_routers
 from app.services.scheduler_service import SchedulerService
+from app.webapp.api import register_webapp_routes
 
 logger = logging.getLogger("app.main")
 
@@ -99,10 +101,11 @@ def create_web_app(
     secret_token: Optional[str] = None,
     enable_webhook: bool = False,
 ) -> web.Application:
-    """Create aiohttp web application with healthcheck and optional Telegram webhook handler."""
+    """Create aiohttp web application with healthcheck, Mini App UI/API, and optional Telegram webhook."""
     app = web.Application()
     app.router.add_get("/", handle_health_check)
     app.router.add_get("/health", handle_health_check)
+    register_webapp_routes(app)
 
     if enable_webhook and dp is not None and bot is not None:
         webhook_handler = SimpleRequestHandler(
@@ -170,6 +173,17 @@ async def main():
                 webhook_url=webhook_target,
                 secret_token=secret_token,
             )
+            if external_url.startswith("https://"):
+                try:
+                    await bot.set_chat_menu_button(
+                        menu_button=MenuButtonWebApp(
+                            text="📱 Додаток",
+                            web_app=WebAppInfo(url=f"{external_url}/app"),
+                        )
+                    )
+                    logger.info(f"Telegram WebApp MenuButton configured -> {external_url}/app")
+                except Exception as e:
+                    logger.warning(f"Failed to configure WebApp MenuButton: {e}")
             if settings.keepalive_interval > 0:
                 keepalive_task = asyncio.create_task(
                     keepalive_loop(f"{external_url}/health", settings.keepalive_interval)

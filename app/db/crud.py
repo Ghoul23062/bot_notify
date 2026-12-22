@@ -194,6 +194,48 @@ async def get_recurring_reminders_for_user(
     return result.scalars().all()
 
 
+async def get_all_manageable_reminders_for_user(
+    session: AsyncSession,
+    user_id: int,
+    limit: int = 150,
+) -> Sequence[Reminder]:
+    """Get active, snoozed, and paused reminders ordered by due_at for Mini App."""
+    stmt = (
+        select(Reminder)
+        .where(
+            and_(
+                Reminder.user_id == user_id,
+                Reminder.status.in_(["ACTIVE", "SNOOZED", "PAUSED"]),
+            )
+        )
+        .order_by(Reminder.due_at.asc())
+        .limit(limit)
+    )
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def get_recent_completed_reminders_for_user(
+    session: AsyncSession,
+    user_id: int,
+    limit: int = 25,
+) -> Sequence[Reminder]:
+    """Get recently completed reminders ordered by completed_at desc for Mini App."""
+    stmt = (
+        select(Reminder)
+        .where(
+            and_(
+                Reminder.user_id == user_id,
+                Reminder.status == "COMPLETED",
+            )
+        )
+        .order_by(Reminder.completed_at.desc(), Reminder.updated_at.desc())
+        .limit(limit)
+    )
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
 async def update_reminder_status(
     session: AsyncSession,
     reminder_id: int,

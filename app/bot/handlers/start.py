@@ -18,7 +18,12 @@ from app.utils.datetime_utils import (
     get_timezone_short_label,
 )
 from app.utils.i18n import t, normalize_lang
-from app.bot.keyboards.inline import get_main_menu_keyboard, get_back_to_menu_keyboard
+from app.bot.keyboards.inline import (
+    get_main_menu_keyboard,
+    get_back_to_menu_keyboard,
+    get_webapp_launch_keyboard,
+    resolve_webapp_url,
+)
 from app.bot.keyboards.callbacks import NavigationCallback
 from app.bot.states import CreateReminderStates
 
@@ -55,6 +60,18 @@ async def cmd_start(message: Message, state: FSMContext, user: User, user_lang: 
         today_count=today_count,
     )
     await message.answer(greeting, parse_mode="HTML", reply_markup=get_main_menu_keyboard(lang))
+
+
+@router.message(Command("app", "webapp"))
+async def cmd_open_webapp(message: Message, user_lang: str):
+    """Handle /app command sending interactive Telegram Mini App launcher card."""
+    lang = normalize_lang(user_lang)
+    webapp_url = resolve_webapp_url() or "https://bot-notify-fkgy.onrender.com/app"
+    await message.answer(
+        t("app_launch_card", lang),
+        parse_mode="HTML",
+        reply_markup=get_webapp_launch_keyboard(webapp_url, lang=lang),
+    )
 
 
 @router.message(Command("help"))

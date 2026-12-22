@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>bot_notify — Smart Reminders</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/app/styles.css" />
+</head>
+<body>
+  <!-- Loading Splash -->
+  <div id="splash" class="splash">
+    <div class="splash-orb"></div>
+    <div class="splash-spinner"></div>
+    <p id="splashText" class="splash-label">Завантаження нагадувань…</p>
+  </div>
+
+  <!-- Opened Outside Telegram Fallback Card -->
+  <main id="externalGuard" class="external-guard hidden">
+    <div class="guard-card">
+      <div class="guard-icon">🔔</div>
+      <h1>bot_notify</h1>
+      <p>Цей інтерактивний додаток працює всередині Telegram з автоматичною синхронізацією ваших нагадувань і голосових команд.</p>
+      <a class="btn-primary guard-cta" href="https://t.me/notify167_bot">🚀 Відкрити @notify167_bot</a>
+    </div>
+  </main>
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="top-greeting">
+        <span class="greeting-sub" id="greetingSub">Розумний планер</span>
+        <h1 class="greeting-title" id="greetingTitle">Привіт 👋</h1>
+      </div>
+      <button type="button" id="tzPillBtn" class="tz-pill" aria-label="Timezone">
+        <span id="tzPillLabel">🇺🇦 Київ</span>
+        <span class="tz-dot">•</span>
+        <strong id="tzPillClock">12:00</strong>
+      </button>
+    </header>
+
+    <!-- VIEW 1: TASKS & CALENDAR -->
+    <section id="tasksView" class="view-section">
+      <!-- Hero Daily Progress Card -->
+      <div class="hero-card">
+        <div class="hero-ring-wrap">
+          <svg class="progress-ring" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <circle class="ring-bg" cx="38" cy="38" r="31" />
+            <circle id="progressArc" class="ring-fg" cx="38" cy="38" r="31" stroke-dasharray="194.78" stroke-dashoffset="194.78" />
+          </svg>
+          <div class="ring-center">
+            <span id="ringPercent">0%</span>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <h2 id="heroHeadline">План на сьогодні</h2>
+          <p id="heroSubtitle" class="hero-sub">Усі задачі під контролем</p>
+          <div class="hero-kpis">
+            <div class="kpi-chip">
+              <span class="kpi-num" id="kpiToday">0</span>
+              <span class="kpi-lbl" id="kpiTodayLbl">сьогодні</span>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-num" id="kpiDone">0</span>
+              <span class="kpi-lbl" id="kpiDoneLbl">виконано</span>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-num" id="kpiActive">0</span>
+              <span class="kpi-lbl" id="kpiActiveLbl">активних</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Natural Language Quick Input -->
+      <form id="smartForm" class="smart-bar-wrap" autocomplete="off">
+        <div class="smart-bar">
+          <span class="smart-spark" aria-hidden="true">✨</span>
+          <input
+            type="text"
+            id="smartInput"
+            class="smart-input"
+            placeholder="Напишіть: «завтра о 15:00 кава»…"
+            maxlength="280"
+          />
+          <button type="submit" id="smartSubmitBtn" class="smart-send-btn" aria-label="Create">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+        </div>
+        <div id="smartPreview" class="smart-preview hidden"></div>
+      </form>
+
+      <!-- 14-Day Interactive Horizontal Calendar Strip -->
+      <div class="calendar-strip-header">
+        <span id="calendarTitle" class="section-caption">Календар</span>
+        <button type="button" id="clearDateFilterBtn" class="link-btn hidden">Скинути дату</button>
+      </div>
+      <div id="dateStrip" class="date-strip" role="listbox" aria-label="Calendar dates"></div>
+
+      <!-- Filter Tabs & Search -->
+      <div class="tabs-row" role="tablist">
+        <button type="button" class="tab-chip active" data-tab="all" id="tabAll">
+          <span id="tabAllLbl">Усі</span>
+          <span class="tab-badge" id="badgeAll">0</span>
+        </button>
+        <button type="button" class="tab-chip" data-tab="today" id="tabToday">
+          <span id="tabTodayLbl">Сьогодні</span>
+          <span class="tab-badge" id="badgeToday">0</span>
+        </button>
+        <button type="button" class="tab-chip" data-tab="recurring" id="tabRecurring">
+          <span id="tabRecurringLbl">Регулярні</span>
+          <span class="tab-badge" id="badgeRecurring">0</span>
+        </button>
+        <button type="button" class="tab-chip" data-tab="completed" id="tabCompleted">
+          <span id="tabCompletedLbl">Виконані</span>
+          <span class="tab-badge" id="badgeCompleted">0</span>
+        </button>
+      </div>
+
+      <!-- Search Filter -->
+      <div class="search-wrap">
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" id="searchInput" class="search-input" placeholder="Пошук нагадувань…" />
+      </div>
+
+      <!-- Reminders List -->
+      <div id="remindersList" class="reminders-list"></div>
+    </section>
+
+    <!-- VIEW 2: SETTINGS -->
+    <section id="settingsView" class="view-section hidden">
+      <div class="settings-group">
+        <h3 class="settings-heading" id="setLangHeading">🌐 Мова інтерфейсу</h3>
+        <div class="segmented-2">
+          <button type="button" class="seg-btn" data-lang="uk" id="langUkBtn">🇺🇦 Українська</button>
+          <button type="button" class="seg-btn" data-lang="ru" id="langRuBtn">🇷🇺 Русский</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3 class="settings-heading" id="setTzHeading">🌍 Часовий пояс</h3>
+        <p class="settings-sub" id="setTzCurrent"></p>
+        <div id="tzGrid" class="tz-grid"></div>
+        <form id="customTzForm" class="custom-tz-row">
+          <input type="text" id="customTzInput" class="field-input" placeholder="Місто або пояс (Тернопіль, Краків, UTC+2)…" />
+          <button type="submit" class="btn-secondary" id="customTzBtn">OK</button>
+        </form>
+      </div>
+
+      <div class="settings-group">
+        <div class="setting-switch-row">
+          <div>
+            <h3 class="settings-heading no-margin" id="setQuietHeading">🌙 Тихі години</h3>
+            <p class="settings-sub no-margin" id="setQuietSub">Нічний режим для сповіщень</p>
+          </div>
+          <label class="ios-switch">
+            <input type="checkbox" id="quietToggle" />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+
+        <div id="quietConfigBox" class="quiet-config">
+          <div class="time-pair-row">
+            <div class="field-col">
+              <label for="quietStartInput" id="quietFromLbl">Початок</label>
+              <input type="time" id="quietStartInput" class="field-input" value="23:00" />
+            </div>
+            <div class="field-col">
+              <label for="quietEndInput" id="quietToLbl">Кінець</label>
+              <input type="time" id="quietEndInput" class="field-input" value="07:00" />
+            </div>
+          </div>
+          <div class="segmented-2">
+            <button type="button" class="seg-btn" data-qmode="silent" id="qModeSilent">🔕 Без звуку</button>
+            <button type="button" class="seg-btn" data-qmode="delay" id="qModeDelay">🌅 На ранок</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="setting-switch-row">
+          <div>
+            <h3 class="settings-heading no-margin" id="setNotifHeading">🔔 Сповіщення в Telegram</h3>
+            <p class="settings-sub no-margin" id="setNotifSub">Надсилати пуш-нагадування від бота</p>
+          </div>
+          <label class="ios-switch">
+            <input type="checkbox" id="notifToggle" checked />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="setting-switch-row">
+          <span class="setting-label" id="setFmtHeading">🕐 Формат часу</span>
+          <div class="segmented-mini">
+            <button type="button" class="seg-mini-btn" data-fmt="24h" id="fmt24Btn">24h</button>
+            <button type="button" class="seg-mini-btn" data-fmt="12h" id="fmt12Btn">12h</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Glass Navigation Bar -->
+    <nav class="bottom-dock" aria-label="Primary">
+      <button type="button" class="dock-btn active" id="navTasksBtn">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        <span id="navTasksLbl">Задачі</span>
+      </button>
+
+      <button type="button" class="dock-fab" id="openCreateBtn" aria-label="New reminder">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      </button>
+
+      <button type="button" class="dock-btn" id="navSettingsBtn">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span id="navSettingsLbl">Налаштування</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Native Modal Bottom Sheet for Creating / Editing Reminder -->
+  <dialog id="editorDialog" class="sheet-dialog">
+    <form id="editorForm" class="sheet-content" method="dialog">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="sheetTitle">Нове нагадування</h2>
+        <button type="button" id="closeSheetBtn" class="icon-close-btn" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Quick Idea Chips -->
+      <div class="template-chips" id="templateChips">
+        <button type="button" class="tpl-chip" data-tpl="💊 Випити вітаміни">💊 Вітаміни</button>
+        <button type="button" class="tpl-chip" data-tpl="📞 Зателефонувати ">📞 Дзвінок</button>
+        <button type="button" class="tpl-chip" data-tpl="🏋️ Тренування">🏋️ Спорт</button>
+        <button type="button" class="tpl-chip" data-tpl="💳 Оплатити ">💳 Оплата</button>
+        <button type="button" class="tpl-chip" data-tpl="📦 Забрати посилку">📦 Посилка</button>
+      </div>
+
+      <div class="field-block">
+        <label for="remTextInput" id="lblRemText">Про що нагадати?</label>
+        <textarea id="remTextInput" class="field-textarea" rows="2" maxlength="500" placeholder="Наприклад: Випити вітаміни…" required></textarea>
+      </div>
+
+      <!-- Quick Time Presets -->
+      <div class="preset-row" id="quickPresetsRow">
+        <button type="button" class="preset-pill" data-offset-min="15">+15 хв</button>
+        <button type="button" class="preset-pill" data-offset-min="60">+1 год</button>
+        <button type="button" class="preset-pill" data-offset-min="180">+3 год</button>
+        <button type="button" class="preset-pill" data-slot="tonight" id="presetTonight">Сьогодні 19:00</button>
+        <button type="button" class="preset-pill" data-slot="tmr9" id="presetTmr9">Завтра 09:00</button>
+      </div>
+
+      <!-- Date & Time Pickers -->
+      <div class="time-pair-row">
+        <div class="field-col">
+          <label for="remDateInput" id="lblRemDate">Дата</label>
+          <input type="date" id="remDateInput" class="field-input" required />
+        </div>
+        <div class="field-col">
+          <label for="remTimeInput" id="lblRemTime">Час</label>
+          <input type="time" id="remTimeInput" class="field-input" required />
+        </div>
+      </div>
+
+      <!-- Recurrence Selector -->
+      <div class="field-block">
+        <label id="lblRecurrence">Повторення</label>
+        <div class="rec-chips" id="recTypeGroup">
+          <button type="button" class="rec-chip active" data-rec="none" id="recNone">Одноразово</button>
+          <button type="button" class="rec-chip" data-rec="daily" id="recDaily">Щодня</button>
+          <button type="button" class="rec-chip" data-rec="workdays" id="recWorkdays">По буднях</button>
+          <button type="button" class="rec-chip" data-rec="weekends" id="recWeekends">Вихідні</button>
+          <button type="button" class="rec-chip" data-rec="weekly" id="recWeekly">Дні тижня</button>
+          <button type="button" class="rec-chip" data-rec="monthly" id="recMonthly">Щомісяця</button>
+          <button type="button" class="rec-chip" data-rec="interval_hours" id="recHours">Кожні N год</button>
+        </div>
+
+        <!-- Weekday Circles -->
+        <div id="weekdayPicker" class="weekday-circles hidden">
+          <button type="button" class="wd-btn" data-day="MO">Пн</button>
+          <button type="button" class="wd-btn" data-day="TU">Вт</button>
+          <button type="button" class="wd-btn" data-day="WE">Ср</button>
+          <button type="button" class="wd-btn" data-day="TH">Чт</button>
+          <button type="button" class="wd-btn" data-day="FR">Пт</button>
+          <button type="button" class="wd-btn" data-day="SA">Сб</button>
+          <button type="button" class="wd-btn" data-day="SU">Нд</button>
+        </div>
+
+        <!-- Monthly Day Input -->
+        <div id="monthlyPicker" class="sub-picker hidden">
+          <label for="monthDayInput" id="lblMonthDay">Число місяця (1–31):</label>
+          <input type="number" id="monthDayInput" class="field-input small-num" min="1" max="31" value="1" />
+        </div>
+
+        <!-- Interval Hours Input -->
+        <div id="hoursPicker" class="sub-picker hidden">
+          <label for="intervalHoursInput" id="lblIntervalHours">Інтервал у годинах:</label>
+          <input type="number" id="intervalHoursInput" class="field-input small-num" min="1" max="72" value="2" />
+        </div>
+      </div>
+
+      <div class="sheet-actions">
+        <button type="submit" id="saveReminderBtn" class="btn-primary full-width">Зберегти нагадування</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app/app.js"></script>
+</body>
+</html>

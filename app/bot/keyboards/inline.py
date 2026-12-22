@@ -1,8 +1,11 @@
 """Localized inline keyboard builders for modern Ukrainian & Russian bot UX."""
 
-from typing import Sequence
-from aiogram.types import InlineKeyboardMarkup
+import os
+from typing import Sequence, Optional
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+from app.config import settings
 
 from app.bot.keyboards.callbacks import (
     NavigationCallback,
@@ -22,16 +25,46 @@ from app.utils.i18n import t, normalize_lang
 NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
 
 
-def get_main_menu_keyboard(lang: str = "uk") -> InlineKeyboardMarkup:
-    """Build compact main menu inline keyboard that never truncates on mobile screens."""
+def resolve_webapp_url() -> Optional[str]:
+    """Return HTTPS Mini App URL if public base URL is configured."""
+    base = (
+        settings.webhook_url
+        or os.environ.get("WEBHOOK_URL")
+        or os.environ.get("RENDER_EXTERNAL_URL")
+        or ""
+    ).strip().rstrip("/")
+    if base.startswith("https://"):
+        return f"{base}/app"
+    return None
+
+
+def get_webapp_launch_keyboard(webapp_url: str, lang: str = "uk") -> InlineKeyboardMarkup:
+    """Build single-button WebApp launcher keyboard for /app command."""
     builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text=t("btn_webapp", lang), web_app=WebAppInfo(url=webapp_url)))
+    builder.row(InlineKeyboardButton(text=t("btn_main_menu", lang), callback_data=NavigationCallback(target="main_menu").pack()))
+    return builder.as_markup()
+
+
+def get_main_menu_keyboard(lang: str = "uk") -> InlineKeyboardMarkup:
+    """Build compact main menu inline keyboard with prominent WebApp button on top."""
+    builder = InlineKeyboardBuilder()
+    webapp_url = resolve_webapp_url()
+    has_webapp = False
+    if webapp_url:
+        builder.add(InlineKeyboardButton(text=t("btn_webapp", lang), web_app=WebAppInfo(url=webapp_url)))
+        has_webapp = True
+
     builder.button(text=t("btn_create", lang), callback_data=NavigationCallback(target="create"))
     builder.button(text=t("btn_list", lang), callback_data=NavigationCallback(target="list"))
     builder.button(text=t("btn_today", lang), callback_data=NavigationCallback(target="today"))
     builder.button(text=t("btn_recurring", lang), callback_data=NavigationCallback(target="recurring"))
     builder.button(text=t("btn_settings", lang), callback_data=NavigationCallback(target="settings"))
     builder.button(text=t("btn_help", lang), callback_data=NavigationCallback(target="help"))
-    builder.adjust(2, 2, 2)
+    if has_webapp:
+        builder.adjust(1, 2, 2, 2)
+    else:
+        builder.adjust(2, 2, 2)
     return builder.as_markup()
 
 
