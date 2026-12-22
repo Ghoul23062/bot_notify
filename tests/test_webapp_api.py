@@ -273,3 +273,35 @@ async def test_daily_recurring_check_and_uncheck_progress_math(monkeypatch):
 
     await engine.dispose()
 
+
+@pytest.mark.asyncio
+async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
+    import datetime as dt_mod
+    from unittest.mock import AsyncMock
+    from app.services.parser.hybrid import parse_reminder_input, might_contain_unparsed_time
+
+    # 1. Plain task without numbers/temporal cues must NOT call Gemini AI (0 network latency!)
+    mock_ai = AsyncMock(return_value=None)
+    monkeypatch.setattr("app.services.parser.hybrid.parse_with_ai", mock_ai)
+
+    assert might_contain_unparsed_time("купити молоко і каву") is False
+    res_plain = await parse_reminder_input("купити молоко і каву", dt_mod.datetime(2026, 12, 22, 12, 0))
+    assert res_plain.clarification_needed is True
+    mock_ai.assert_not_awaited()
+
+    # Complex temporal hint not matched deterministically DOES call AI fallback
+    assert might_contain_unparsed_time("наступного четверга після обіду звіт") is True
+    await parse_reminder_input("наступного четверга після обіду звіт", dt_mod.datetime(2026, 12, 22, 12, 0))
+    mock_ai.assert_awaited_once()
+
+    # 2. Verify /app serves inlined CSS + JS in 1 single gzipped response
+    app = create_web_app()
+    async with TestClient(TestServer(app)) as client:
+        resp = await client.get("/app", headers={"Accept-Encoding": "gzip"})
+        assert resp.status == 200
+        text = await resp.text()
+        assert "<style>" in text
+        assert "runOptimistic" in text
+        assert '<link rel="stylesheet"' not in text
+
+

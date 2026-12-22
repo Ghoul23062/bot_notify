@@ -1,6 +1,7 @@
 """Authenticated JSON REST API and static asset handlers for the bot_notify Telegram Mini App."""
 
 import os
+import gzip
 import datetime
 import logging
 from pathlib import Path
@@ -254,14 +255,74 @@ async def build_bootstrap_state(session: AsyncSession, user: User) -> Dict[str, 
     }
 
 
-# --- Static SPA File Handlers ---
+# --- Static SPA File Handlers (Inlined Single-Trip Bundle + Gzip) ---
+
+_BUNDLE_CACHE: Dict[str, Any] = {"mtime": 0.0, "html": "", "gzip": b""}
+
+
+def _get_inlined_webapp_bundle() -> Tuple[str, bytes]:
+    """Build single-request HTML with inlined CSS & JS and pre-compressed Gzip bytes."""
+    idx_file = STATIC_DIR / "index.html"
+    css_file = STATIC_DIR / "styles.css"
+    js_file = STATIC_DIR / "app.js"
+
+    mtime = max(
+        idx_file.stat().st_mtime,
+        css_file.stat().st_mtime,
+        js_file.stat().st_mtime,
+    )
+    if _BUNDLE_CACHE["html"] and _BUNDLE_CACHE["mtime"] == mtime:
+        return _BUNDLE_CACHE["html"], _BUNDLE_CACHE["gzip"]
+
+    html_raw = idx_file.read_text(encoding="utf-8")
+    css_raw = css_file.read_text(encoding="utf-8")
+    js_raw = js_file.read_text(encoding="utf-8")
+
+    # Inline CSS and JS to save 2 full transatlantic HTTP round-trips on open
+    for css_tag in (
+        '<link rel="stylesheet" href="/app/styles.css?v=2" />',
+        '<link rel="stylesheet" href="/app/styles.css" />',
+    ):
+        if css_tag in html_raw:
+            html_raw = html_raw.replace(css_tag, f"<style>\n{css_raw}\n</style>")
+            break
+
+    for js_tag in (
+        '<script src="/app/app.js?v=2"></script>',
+        '<script src="/app/app.js"></script>',
+    ):
+        if js_tag in html_raw:
+            html_raw = html_raw.replace(js_tag, f"<script>\n{js_raw}\n</script>")
+            break
+
+    gz_bytes = gzip.compress(html_raw.encode("utf-8"), compresslevel=6)
+    _BUNDLE_CACHE["mtime"] = mtime
+    _BUNDLE_CACHE["html"] = html_raw
+    _BUNDLE_CACHE["gzip"] = gz_bytes
+    return html_raw, gz_bytes
+
 
 async def handle_webapp_index(request: web.Request) -> web.Response:
-    """Serve the Telegram Mini App index.html."""
-    index_path = STATIC_DIR / "index.html"
-    return web.FileResponse(
-        path=index_path,
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    """Serve the single-bundle Telegram Mini App HTML (gzipped when supported)."""
+    html_str, gz_bytes = _get_inlined_webapp_bundle()
+    accept_enc = request.headers.get("Accept-Encoding", "")
+    headers = {
+        "Cache-Control": "no-cache, must-revalidate",
+        "Vary": "Accept-Encoding",
+    }
+    if "gzip" in accept_enc:
+        headers["Content-Encoding"] = "gzip"
+        return web.Response(
+            body=gz_bytes,
+            content_type="text/html",
+            charset="utf-8",
+            headers=headers,
+        )
+    return web.Response(
+        text=html_str,
+        content_type="text/html",
+        charset="utf-8",
+        headers=headers,
     )
 
 
@@ -292,52 +353,50 @@ async def api_bootstrap(request: web.Request) -> web.Response:
 
 
 async def api_parse_preview(request: web.Request) -> web.Response:
-    """POST /api/parse-preview -> instant <5ms deterministic NLP preview while typing."""
-    async with AsyncSessionLocal() as session:
-        user, err = await _authenticate(request, session)
-        if err:
-            return err
+    """POST /api/parse-preview -> zero-DB <1ms deterministic NLP preview while typing."""
+    init_data = request.headers.get("X-Telegram-Init-Data") or request.query.get("init_data") or ""
+    if not validate_telegram_init_data(init_data, settings.bot_token):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
 
-        try:
-            body = await request.json()
-        except Exception:
-            return web.json_response({"ok": False, "error": "invalid_json"}, status=400)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "invalid_json"}, status=400)
 
-        raw_text = (body.get("text") or "").strip()
-        if not raw_text:
-            return web.json_response({"ok": True, "found": False})
+    raw_text = (body.get("text") or "").strip()
+    if not raw_text:
+        return web.json_response({"ok": True, "found": False})
 
-        s = user.settings
-        user_tz = s.timezone if s else settings.default_timezone
-        lang = normalize_lang(s.language if s else settings.default_language)
-        time_fmt = s.time_format if s else "24h"
-        now_local = to_local(utc_now(), user_tz)
+    user_tz = resolve_timezone_input(str(body.get("timezone") or "")) or settings.default_timezone
+    lang = normalize_lang(str(body.get("language") or settings.default_language))
+    time_fmt = "12h" if body.get("time_format") == "12h" else "24h"
+    now_local = to_local(utc_now(), user_tz)
 
-        parsed = parse_deterministic(raw_text, now_local, lang=lang)
-        if not parsed.target_datetime:
-            return web.json_response({
-                "ok": True,
-                "found": False,
-                "clean_text": parsed.text,
-            })
-
-        dt = parsed.target_datetime
-        clock_str = format_clock_time(dt, time_fmt)
+    parsed = parse_deterministic(raw_text, now_local, lang=lang)
+    if not parsed.target_datetime:
         return web.json_response({
             "ok": True,
-            "found": True,
+            "found": False,
             "clean_text": parsed.text,
-            "due_date": dt.strftime("%Y-%m-%d"),
-            "due_time_24": dt.strftime("%H:%M"),
-            "when_label": format_localized_datetime(dt, now_local, time_format=time_fmt, lang=lang),
-            "countdown": format_countdown(dt, now_local, lang=lang),
-            "is_recurring": parsed.is_recurring,
-            "recurrence_label": (
-                format_rrule_description(parsed.recurrence_rule or "", clock_str, lang=lang)
-                if parsed.is_recurring
-                else ""
-            ),
         })
+
+    dt = parsed.target_datetime
+    clock_str = format_clock_time(dt, time_fmt)
+    return web.json_response({
+        "ok": True,
+        "found": True,
+        "clean_text": parsed.text,
+        "due_date": dt.strftime("%Y-%m-%d"),
+        "due_time_24": dt.strftime("%H:%M"),
+        "when_label": format_localized_datetime(dt, now_local, time_format=time_fmt, lang=lang),
+        "countdown": format_countdown(dt, now_local, lang=lang),
+        "is_recurring": parsed.is_recurring,
+        "recurrence_label": (
+            format_rrule_description(parsed.recurrence_rule or "", clock_str, lang=lang)
+            if parsed.is_recurring
+            else ""
+        ),
+    })
 
 
 async def api_create_reminder(request: web.Request) -> web.Response:

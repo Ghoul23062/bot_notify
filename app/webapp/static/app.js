@@ -1,8 +1,10 @@
-/* Interactive Telegram Mini App Logic for bot_notify (Bilingual uk / ru) */
+/* Turbo-Speed Interactive Telegram Mini App Logic for bot_notify (Instant Cache + 0ms Optimistic UI) */
 
 (() => {
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const initData = tg ? tg.initData || "" : "";
+  const tgUserId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "guest";
+  const CACHE_KEY = `bot_notify_state_v3_${tgUserId}`;
 
   const UI_STRINGS = {
     uk: {
@@ -83,6 +85,7 @@
       toastDeleted: "🗑 Видалено",
       toastSettings: "⚙️ Налаштування оновлено",
       toastTzErr: "⚠️ Часовий пояс не розпізнано",
+      toastNetErr: "⚠️ Помилка з'єднання, спробуйте ще раз",
     },
     ru: {
       sub: "Умный планер",
@@ -162,22 +165,94 @@
       toastDeleted: "🗑 Удалено",
       toastSettings: "⚙️ Настройки обновлены",
       toastTzErr: "⚠️ Часовой пояс не распознан",
+      toastNetErr: "⚠️ Ошибка соединения, попробуйте ещё раз",
     },
   };
 
   // App State
   let appState = null;
-  let activeTab = "all"; // 'all' | 'today' | 'recurring' | 'completed'
-  let selectedDateFilter = null; // 'YYYY-MM-DD' or null
+  let activeTab = "all";
+  let selectedDateFilter = null;
   let searchQuery = "";
   let expandedCardId = null;
   let editingReminderId = null;
   let selectedRecType = "none";
   let selectedWeekdays = new Set(["MO"]);
+  let lastSmartPreview = null;
+  let pendingMutations = 0;
   let previewTimer = null;
   let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function saveStateCache(st) {
+    try {
+      if (st) localStorage.setItem(CACHE_KEY, JSON.stringify(st));
+    } catch (_) {}
+  }
+
+  function loadStateCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function cloneState(st) {
+    return JSON.parse(JSON.stringify(st));
+  }
+
+  function recomputeStats() {
+    if (!appState) return;
+    const activeLive = appState.reminders.filter((r) => r.status === "ACTIVE" || r.status === "SNOOZED");
+    const todayLive = activeLive.filter((r) => r.is_today);
+    const recItems = appState.reminders.filter((r) => r.is_recurring);
+    const recDoneToday = appState.reminders.filter((r) => r.completed_today);
+    const oneTimeDoneToday = appState.completed_reminders.filter((r) => r.completed_today);
+    const completedTodayCount = oneTimeDoneToday.length + recDoneToday.length;
+
+    appState.stats = {
+      active_count: activeLive.length,
+      today_remaining_count: todayLive.length,
+      completed_today_count: completedTodayCount,
+      today_total_count: todayLive.length + completedTodayCount,
+      recurring_count: recItems.length,
+      completed_recent_count: appState.completed_reminders.length + recDoneToday.length,
+    };
+  }
+
+  async function runOptimistic(optimisticMutator, apiAction, rollbackToast = null) {
+    const snapshot = cloneState(appState);
+    optimisticMutator();
+    recomputeStats();
+    renderAll();
+
+    pendingMutations += 1;
+    try {
+      const res = await apiAction();
+      if (res && res.state) {
+        if (pendingMutations === 1) {
+          appState = res.state;
+          saveStateCache(appState);
+          renderAll();
+        } else {
+          saveStateCache(res.state);
+        }
+      }
+      return res;
+    } catch (err) {
+      appState = snapshot;
+      saveStateCache(appState);
+      renderAll();
+      haptic("error");
+      showToast(rollbackToast || L().toastNetErr);
+      return null;
+    } finally {
+      pendingMutations = Math.max(0, pendingMutations - 1);
+    }
+  }
 
   function haptic(kind = "light") {
     try {
@@ -202,7 +277,7 @@
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2100);
   }
 
   function applyTelegramTheme() {
@@ -249,13 +324,12 @@
     const cfg = appState.settings;
     const clk = appState.clock;
 
-    // Header (compact city pill so it never wraps onto 2 lines)
     $("greetingSub").textContent = s.sub;
     $("greetingTitle").textContent = s.hi(appState.user.first_name);
-    $("tzPillLabel").textContent = cfg.timezone_short.replace(/\s*\([^)]*\)/, "");
+    $("tzPillLabel").textContent = (cfg.timezone_short || cfg.timezone).replace(/\s*\([^)]*\)/, "");
     $("tzPillClock").textContent = clk.now_time_display;
+    tickLiveClock();
 
-    // Progress Ring (0% when no tasks today; 100% only when today's tasks > 0 and all done)
     const totalToday = st.today_total_count;
     const doneToday = st.completed_today_count;
     const pct = totalToday === 0 ? 0 : Math.min(100, Math.round((doneToday / totalToday) * 100));
@@ -280,7 +354,6 @@
     $("kpiActive").textContent = String(st.active_count);
     $("kpiActiveLbl").textContent = s.kpiActive;
 
-    // Smart Bar & Tabs & Nav labels
     $("smartInput").placeholder = s.smartPh;
     $("calendarTitle").textContent = s.calendar;
     $("clearDateFilterBtn").textContent = s.clearDate;
@@ -304,7 +377,6 @@
     $("navTasksLbl").textContent = s.navTasks;
     $("navSettingsLbl").textContent = s.navSettings;
 
-    // Sheet static labels
     $("lblRemText").textContent = s.lblText;
     $("remTextInput").placeholder = s.textPh;
     $("presetTonight").textContent = s.presetTonight;
@@ -344,7 +416,6 @@
       }
     }
 
-    // "All" pill
     const allPill = document.createElement("button");
     allPill.type = "button";
     allPill.className = `date-pill${selectedDateFilter === null ? " active" : ""}`;
@@ -430,6 +501,43 @@
     return source;
   }
 
+  function optimisticToggleComplete(remId) {
+    const todayIso = appState.clock.now_date;
+    const activeIdx = appState.reminders.findIndex((x) => x.id === remId);
+
+    if (activeIdx !== -1) {
+      const item = appState.reminders[activeIdx];
+      if (item.is_recurring) {
+        if (item.completed_today) {
+          item.completed_today = false;
+          item.is_today = true;
+          item.due_date = todayIso;
+        } else {
+          item.completed_today = true;
+          item.is_today = false;
+          const [y, m, d] = todayIso.split("-").map(Number);
+          const tmr = new Date(y, m - 1, d + 1);
+          item.due_date = `${tmr.getFullYear()}-${String(tmr.getMonth() + 1).padStart(2, "0")}-${String(tmr.getDate()).padStart(2, "0")}`;
+        }
+      } else {
+        appState.reminders.splice(activeIdx, 1);
+        item.status = "COMPLETED";
+        item.completed_today = true;
+        appState.completed_reminders.unshift(item);
+      }
+      return;
+    }
+
+    const compIdx = appState.completed_reminders.findIndex((x) => x.id === remId);
+    if (compIdx !== -1) {
+      const item = appState.completed_reminders.splice(compIdx, 1)[0];
+      item.status = "ACTIVE";
+      item.completed_today = false;
+      item.is_today = item.due_date === todayIso;
+      appState.reminders.unshift(item);
+    }
+  }
+
   function renderRemindersList() {
     const s = L();
     const container = $("remindersList");
@@ -460,6 +568,7 @@
       const isOneTimeCompleted = r.status === "COMPLETED";
       const isChecked = isOneTimeCompleted || Boolean(r.completed_today);
       const isPaused = r.status === "PAUSED";
+      const isTemp = r.id < 0;
       const card = document.createElement("div");
       card.className = [
         "rem-card",
@@ -473,27 +582,26 @@
       const mainRow = document.createElement("div");
       mainRow.className = "rem-main-row";
 
-      // Check Button (toggles complete / undo for both one-time and recurring tasks!)
       const checkBtn = document.createElement("button");
       checkBtn.type = "button";
       checkBtn.className = `check-btn${isChecked ? " checked" : ""}`;
+      checkBtn.disabled = isTemp;
       checkBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-      checkBtn.addEventListener("click", async (e) => {
+      checkBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (isTemp) return;
         haptic("success");
-        checkBtn.classList.toggle("checked");
-        try {
-          const res = await apiCall(`/api/reminders/${r.id}/complete`, "POST");
-          appState = res.state;
-          showToast(isChecked ? L().toastRestored : L().toastDone);
-          renderAll();
-        } catch (_) {}
+        showToast(isChecked ? L().toastRestored : L().toastDone);
+        runOptimistic(
+          () => optimisticToggleComplete(r.id),
+          () => apiCall(`/api/reminders/${r.id}/complete`, "POST")
+        );
       });
 
-      // Body
       const body = document.createElement("div");
       body.className = "rem-body";
       body.addEventListener("click", () => {
+        if (isTemp) return;
         haptic("select");
         expandedCardId = expandedCardId === r.id ? null : r.id;
         renderRemindersList();
@@ -527,7 +635,7 @@
         meta.appendChild(ovPill);
       }
 
-      if (r.is_recurring) {
+      if (r.is_recurring && r.recurrence_label) {
         const recPill = document.createElement("span");
         recPill.className = "meta-pill recurring";
         recPill.textContent = `🔁 ${r.recurrence_label}`;
@@ -550,8 +658,7 @@
       mainRow.append(checkBtn, body);
       card.appendChild(mainRow);
 
-      // Action bar (always shown on expanded card, or compactly on tap)
-      if (expandedCardId === r.id) {
+      if (expandedCardId === r.id && !isTemp) {
         const actBar = document.createElement("div");
         actBar.className = "rem-actions-bar";
 
@@ -568,12 +675,20 @@
             sb.type = "button";
             sb.className = "mini-btn";
             sb.textContent = lbl;
-            sb.addEventListener("click", async () => {
+            sb.addEventListener("click", () => {
               haptic("light");
-              const res = await apiCall(`/api/reminders/${r.id}/snooze`, "POST", { preset });
-              appState = res.state;
               showToast(L().toastSnoozed);
-              renderAll();
+              runOptimistic(
+                () => {
+                  const target = appState.reminders.find((x) => x.id === r.id);
+                  if (target) {
+                    target.status = "SNOOZED";
+                    target.is_overdue = false;
+                    if (preset === "tomorrow") target.is_today = false;
+                  }
+                },
+                () => apiCall(`/api/reminders/${r.id}/snooze`, "POST", { preset })
+              );
             });
             snoozeGrp.appendChild(sb);
           }
@@ -596,11 +711,15 @@
           pauseBtn.type = "button";
           pauseBtn.className = "mini-btn";
           pauseBtn.textContent = isPaused ? s.resumeBtn : s.pauseBtn;
-          pauseBtn.addEventListener("click", async () => {
+          pauseBtn.addEventListener("click", () => {
             haptic("light");
-            const res = await apiCall(`/api/reminders/${r.id}`, "PATCH", { toggle_pause: true });
-            appState = res.state;
-            renderAll();
+            runOptimistic(
+              () => {
+                const target = appState.reminders.find((x) => x.id === r.id);
+                if (target) target.status = isPaused ? "ACTIVE" : "PAUSED";
+              },
+              () => apiCall(`/api/reminders/${r.id}`, "PATCH", { toggle_pause: true })
+            );
           });
           manageGrp.appendChild(pauseBtn);
         }
@@ -609,12 +728,16 @@
         delBtn.type = "button";
         delBtn.className = "mini-btn danger";
         delBtn.textContent = "🗑";
-        delBtn.addEventListener("click", async () => {
+        delBtn.addEventListener("click", () => {
           haptic("warning");
-          const res = await apiCall(`/api/reminders/${r.id}`, "DELETE");
-          appState = res.state;
           showToast(L().toastDeleted);
-          renderAll();
+          runOptimistic(
+            () => {
+              appState.reminders = appState.reminders.filter((x) => x.id !== r.id);
+              appState.completed_reminders = appState.completed_reminders.filter((x) => x.id !== r.id);
+            },
+            () => apiCall(`/api/reminders/${r.id}`, "DELETE")
+          );
         });
         manageGrp.appendChild(delBtn);
 
@@ -647,7 +770,7 @@
       const isAct = cfg.timezone === item.id;
       b.className = `tz-choice-btn${isAct ? " active" : ""}`;
       b.textContent = isAct ? `✅ ${item.label}` : item.label;
-      b.addEventListener("click", () => updateSettings({ timezone: item.id }));
+      b.addEventListener("click", () => updateSettings({ timezone: item.id, timezone_short: item.label }));
       tzGrid.appendChild(b);
     }
 
@@ -673,17 +796,22 @@
     $("fmt12Btn").classList.toggle("active", cfg.time_format === "12h");
   }
 
-  async function updateSettings(patch) {
+  function updateSettings(patch) {
     haptic("light");
-    try {
-      const res = await apiCall("/api/settings", "PATCH", patch);
-      appState = res.state;
-      showToast(L().toastSettings);
-      renderAll();
-    } catch (err) {
-      haptic("error");
-      showToast(L().toastTzErr);
-    }
+    const serverPatch = { ...patch };
+    delete serverPatch.timezone_short;
+
+    runOptimistic(
+      () => {
+        Object.assign(appState.settings, patch);
+      },
+      async () => {
+        const res = await apiCall("/api/settings", "PATCH", serverPatch);
+        showToast(L().toastSettings);
+        return res;
+      },
+      L().toastTzErr
+    );
   }
 
   // --- Bottom Sheet Creator / Editor ---
@@ -773,7 +901,6 @@
   // --- Event Listeners ---
 
   function bindEvents() {
-    // Navigation
     $("navTasksBtn").addEventListener("click", () => switchMainView("tasks"));
     $("navSettingsBtn").addEventListener("click", () => switchMainView("settings"));
     $("tzPillBtn").addEventListener("click", () => switchMainView("settings"));
@@ -784,7 +911,6 @@
       renderAll();
     });
 
-    // Tabs
     document.querySelectorAll(".tab-chip").forEach((btn) => {
       btn.addEventListener("click", () => {
         haptic("select");
@@ -793,56 +919,85 @@
       });
     });
 
-    // Search
     $("searchInput").addEventListener("input", (e) => {
       searchQuery = e.target.value.trim();
       renderRemindersList();
     });
 
-    // Smart Natural Language Input + Live Preview
+    // Zero-DB Live NLP Preview
     $("smartInput").addEventListener("input", (e) => {
       const val = e.target.value.trim();
       clearTimeout(previewTimer);
       if (!val) {
+        lastSmartPreview = null;
         $("smartPreview").classList.add("hidden");
         return;
       }
       previewTimer = setTimeout(async () => {
         try {
-          const res = await apiCall("/api/parse-preview", "POST", { text: val });
+          const cfg = (appState && appState.settings) || {};
+          const res = await apiCall("/api/parse-preview", "POST", {
+            text: val,
+            timezone: cfg.timezone,
+            language: cfg.language,
+            time_format: cfg.time_format,
+          });
           const box = $("smartPreview");
           if (res.found) {
+            lastSmartPreview = res;
             box.textContent = L().previewFound(res.when_label, res.countdown, res.recurrence_label);
             box.classList.remove("hidden");
           } else {
+            lastSmartPreview = null;
             box.classList.add("hidden");
           }
         } catch (_) {}
-      }, 170);
+      }, 120);
     });
 
-    $("smartForm").addEventListener("submit", async (e) => {
+    // 0ms Optimistic Smart Creation
+    $("smartForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const input = $("smartInput");
       const val = input.value.trim();
       if (!val) return;
       haptic("success");
-      input.disabled = true;
-      try {
-        const res = await apiCall("/api/reminders", "POST", { smart_text: val });
-        appState = res.state;
-        expandedCardId = res.created_id;
-        input.value = "";
-        $("smartPreview").classList.add("hidden");
-        selectedDateFilter = null;
-        if (activeTab === "completed") activeTab = "all";
-        showToast(L().toastCreated);
-        renderAll();
-      } catch (_) {
-        haptic("error");
-      } finally {
-        input.disabled = false;
-      }
+
+      const prevSnap = lastSmartPreview;
+      lastSmartPreview = null;
+      input.value = "";
+      $("smartPreview").classList.add("hidden");
+      selectedDateFilter = null;
+      if (activeTab === "completed") activeTab = "all";
+      showToast(L().toastCreated);
+
+      const tempId = -Date.now();
+      const todayIso = appState.clock.now_date;
+      const defClock = addMinutesToCurrentClock(60);
+      const dueDate = (prevSnap && prevSnap.due_date) || defClock.isoDate;
+      const dueTime = (prevSnap && prevSnap.due_time_24) || defClock.isoTime;
+
+      runOptimistic(
+        () => {
+          appState.reminders.unshift({
+            id: tempId,
+            text: (prevSnap && prevSnap.clean_text) || val,
+            status: "ACTIVE",
+            due_date: dueDate,
+            due_time_24: dueTime,
+            due_time_display: dueTime,
+            when_label: (prevSnap && prevSnap.when_label) || `${dueDate} • ${dueTime}`,
+            countdown: (prevSnap && prevSnap.countdown) || "",
+            is_today: dueDate === todayIso,
+            is_urgent: false,
+            is_overdue: false,
+            is_recurring: Boolean(prevSnap && prevSnap.is_recurring),
+            recurrence_label: (prevSnap && prevSnap.recurrence_label) || "",
+            completed_today: false,
+          });
+        },
+        () => apiCall("/api/reminders", "POST", { smart_text: val })
+      );
     });
 
     // Bottom Sheet controls
@@ -899,50 +1054,83 @@
       });
     });
 
-    $("editorForm").addEventListener("submit", async (e) => {
+    // 0ms Instant Modal Close & Optimistic Save
+    $("editorForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const text = $("remTextInput").value.trim();
       if (!text) return;
 
+      const dateVal = $("remDateInput").value;
+      const timeVal = $("remTimeInput").value;
+      const recTypeVal = selectedRecType;
+      const editId = editingReminderId;
+
       const payload = {
         text,
-        date: $("remDateInput").value,
-        time: $("remTimeInput").value,
-        recurrence_type: selectedRecType,
+        date: dateVal,
+        time: timeVal,
+        recurrence_type: recTypeVal,
         weekdays: Array.from(selectedWeekdays),
         month_day: Number($("monthDayInput").value || 1),
         interval_hours: Number($("intervalHoursInput").value || 2),
       };
 
       haptic("success");
-      try {
-        if (editingReminderId) {
-          const res = await apiCall(`/api/reminders/${editingReminderId}`, "PATCH", payload);
-          appState = res.state;
-          showToast(L().toastSaved);
-        } else {
-          const res = await apiCall("/api/reminders", "POST", payload);
-          appState = res.state;
-          expandedCardId = res.created_id;
-          showToast(L().toastCreated);
-        }
-        closeEditor();
-        renderAll();
-      } catch (_) {
-        haptic("error");
+      closeEditor();
+      showToast(editId ? L().toastSaved : L().toastCreated);
+
+      const todayIso = appState.clock.now_date;
+      if (editId) {
+        runOptimistic(
+          () => {
+            const target = appState.reminders.find((x) => x.id === editId);
+            if (target) {
+              target.text = text;
+              target.due_date = dateVal;
+              target.due_time_24 = timeVal;
+              target.when_label = `${dateVal} • ${timeVal}`;
+              target.is_today = dateVal === todayIso;
+              target.is_recurring = recTypeVal !== "none";
+            }
+          },
+          () => apiCall(`/api/reminders/${editId}`, "PATCH", payload)
+        );
+      } else {
+        const tempId = -Date.now();
+        runOptimistic(
+          () => {
+            appState.reminders.unshift({
+              id: tempId,
+              text,
+              status: "ACTIVE",
+              due_date: dateVal,
+              due_time_24: timeVal,
+              due_time_display: timeVal,
+              when_label: `${dateVal} • ${timeVal}`,
+              countdown: "",
+              is_today: dateVal === todayIso,
+              is_urgent: false,
+              is_overdue: false,
+              is_recurring: recTypeVal !== "none",
+              recurrence_label: "",
+              completed_today: false,
+            });
+          },
+          () => apiCall("/api/reminders", "POST", payload)
+        );
       }
     });
 
-    // Settings Controls
+    // Settings Controls (0ms optimistic switches)
     $("langUkBtn").addEventListener("click", () => updateSettings({ language: "uk" }));
     $("langRuBtn").addEventListener("click", () => updateSettings({ language: "ru" }));
 
-    $("customTzForm").addEventListener("submit", async (e) => {
+    $("customTzForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = $("customTzInput").value.trim();
       if (!val) return;
-      await updateSettings({ timezone: val });
       $("customTzInput").value = "";
+      updateSettings({ timezone: val });
     });
 
     $("quietToggle").addEventListener("change", (e) => {
@@ -967,8 +1155,6 @@
     $("fmt12Btn").addEventListener("click", () => updateSettings({ time_format: "12h" }));
   }
 
-  // --- Bootstrap ---
-
   function tickLiveClock() {
     if (!appState || !appState.settings) return;
     try {
@@ -980,10 +1166,11 @@
         minute: "2-digit",
         hour12,
       });
-      const str = fmt.format(new Date()).toUpperCase();
-      $("tzPillClock").textContent = str;
+      $("tzPillClock").textContent = fmt.format(new Date()).toUpperCase();
     } catch (_) {}
   }
+
+  // --- Instant Cache Boot + Background Revalidation ---
 
   async function init() {
     applyTelegramTheme();
@@ -995,16 +1182,31 @@
       return;
     }
 
-    try {
-      const res = await apiCall("/api/bootstrap");
-      appState = res.state;
+    // 1. Instant 0.02s boot from on-device cache if available!
+    const cached = loadStateCache();
+    if (cached && cached.settings && cached.stats) {
+      appState = cached;
       $("splash").classList.add("hidden");
       $("appShell").classList.remove("hidden");
       renderAll();
+    }
+
+    // 2. Background revalidation from server
+    try {
+      const res = await apiCall("/api/bootstrap");
+      if (pendingMutations === 0) {
+        appState = res.state;
+        saveStateCache(appState);
+        $("splash").classList.add("hidden");
+        $("appShell").classList.remove("hidden");
+        renderAll();
+      }
       setInterval(tickLiveClock, 15000);
     } catch (_) {
-      $("splash").classList.add("hidden");
-      $("externalGuard").classList.remove("hidden");
+      if (!appState) {
+        $("splash").classList.add("hidden");
+        $("externalGuard").classList.remove("hidden");
+      }
     }
   }
 
