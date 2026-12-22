@@ -17,7 +17,8 @@ class Settings(BaseSettings):
     webhook_url: Optional[str] = os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL")
     webhook_secret: Optional[str] = os.environ.get("WEBHOOK_SECRET")
 
-    default_timezone: str = "Europe/Moscow"
+    default_timezone: str = "Europe/Kyiv"
+    default_language: str = "uk"
     log_level: str = "INFO"
 
     # Poll interval in seconds for the persistent background scheduler

@@ -1,4 +1,4 @@
-"""Settings handlers for country/city timezone picker, quiet hours, time format, and preferences."""
+"""Settings handlers for language switcher (uk/ru), country/city timezone picker, quiet hours, and preferences."""
 
 from aiogram import Router, F
 from aiogram.filters import Command
@@ -15,9 +15,10 @@ from app.utils.datetime_utils import (
     to_local,
     format_clock_time,
     format_timezone_display,
+    get_timezone_short_label,
     resolve_timezone_input,
-    TIMEZONE_LABELS,
 )
+from app.utils.i18n import t, normalize_lang
 from app.bot.keyboards.inline import (
     get_settings_keyboard,
     get_timezone_picker_keyboard,
@@ -56,6 +57,18 @@ async def cmd_timezone(message: Message, state: FSMContext, user: User):
     await show_timezone_picker(message, user)
 
 
+@router.message(Command("lang", "language"))
+async def cmd_language_toggle(message: Message, state: FSMContext, user: User, session: AsyncSession):
+    """Toggle bot interface language between Ukrainian ('uk') and Russian ('ru')."""
+    await state.clear()
+    cur = normalize_lang(user.settings.language if user.settings else "uk")
+    new_lang = "ru" if cur == "uk" else "uk"
+    await crud.update_user_settings(session, user.id, language=new_lang)
+    user.settings.language = new_lang
+    await message.answer(t("lang_switched_toast", new_lang))
+    await show_settings_screen(message, user)
+
+
 @router.callback_query(NavigationCallback.filter(F.target == "settings"))
 async def nav_settings(call: CallbackQuery, state: FSMContext, user: User):
     """Show settings main screen via callback immediately answering query."""
@@ -65,46 +78,53 @@ async def nav_settings(call: CallbackQuery, state: FSMContext, user: User):
 
 
 async def show_settings_screen(target, user: User):
-    """Render settings card with inline buttons and current local time preview."""
+    """Render localized settings card with inline buttons and current local time preview."""
     s = user.settings
+    lang = normalize_lang(s.language)
     now_local = to_local(utc_now(), s.timezone)
     local_clock = format_clock_time(now_local, s.time_format)
-    tz_display = format_timezone_display(s.timezone)
+    tz_display = format_timezone_display(s.timezone, lang=lang)
 
     if s.quiet_hours_enabled:
-        mode_str = "отложить до утра" if s.quiet_action == "delay" else "без звука"
+        mode_str = t("quiet_mode_delay_short", lang) if s.quiet_action == "delay" else t("quiet_mode_silent_short", lang)
         quiet_info = f"{s.quiet_start}–{s.quiet_end} ({mode_str})"
     else:
-        quiet_info = "Выключено"
+        quiet_info = t("quiet_disabled", lang)
 
-    text = (
-        f"⚙️ <b>НАСТРОЙКИ</b>\n\n"
-        f"🌍 <b>Часовой пояс:</b> {tz_display}\n"
-        f"🕐 <b>Ваше время сейчас:</b> {local_clock}\n"
-        f"🌙 <b>Тихие часы:</b> {quiet_info}\n"
-        f"⏱ <b>Формат времени:</b> {s.time_format}\n"
-        f"🔔 <b>Уведомления:</b> {'Включены' if s.notifications_enabled else 'Выключены'}\n"
-        f"📅 <b>Первый день недели:</b> {'Понедельник' if s.first_day_of_week == 0 else 'Воскресенье'}\n\n"
-        f"<i>Выберите пункт для изменения:</i>"
+    text = t(
+        "settings_card",
+        lang,
+        tz_display=tz_display,
+        clock=local_clock,
+        quiet_info=quiet_info,
+        fmt=s.time_format,
+        notif_info=t("notif_on", lang) if s.notifications_enabled else t("notif_off", lang),
+        first_day=t("mon_full", lang) if s.first_day_of_week == 0 else t("sun_full", lang),
     )
-    await safe_edit_or_answer(target, text, reply_markup=get_settings_keyboard(s))
+    await safe_edit_or_answer(target, text, reply_markup=get_settings_keyboard(s, lang=lang))
 
 
 async def show_timezone_picker(target, user: User):
     """Render country/region timezone picker with live clock preview."""
     s = user.settings
+    lang = normalize_lang(s.language)
     now_local = to_local(utc_now(), s.timezone)
     local_clock = format_clock_time(now_local, s.time_format)
-    tz_display = format_timezone_display(s.timezone)
+    tz_display = format_timezone_display(s.timezone, lang=lang)
 
-    text = (
-        f"🌍 <b>ВЫБОР ЧАСОВОГО ПОЯСА</b>\n\n"
-        f"Текущий пояс: <b>{tz_display}</b>\n"
-        f"🕐 Местное время: <b>{local_clock}</b>\n\n"
-        f"Выберите ваше время кнопкой ниже (Украинское, Польское и др.) "
-        f"или нажмите «Ввести другой город»:"
-    )
-    await safe_edit_or_answer(target, text, reply_markup=get_timezone_picker_keyboard(s.timezone))
+    text = t("tz_picker_card", lang, tz_display=tz_display, clock=local_clock)
+    await safe_edit_or_answer(target, text, reply_markup=get_timezone_picker_keyboard(s.timezone, lang=lang))
+
+
+@router.callback_query(SettingsCallback.filter(F.action == "lang"))
+async def callback_lang_toggle(call: CallbackQuery, user: User, session: AsyncSession):
+    """Toggle language between Ukrainian ('uk') and Russian ('ru') in 1 click."""
+    cur = normalize_lang(user.settings.language)
+    new_lang = "ru" if cur == "uk" else "uk"
+    await crud.update_user_settings(session, user.id, language=new_lang)
+    user.settings.language = new_lang
+    await call.answer(t("lang_switched_toast", new_lang))
+    await show_settings_screen(call, user)
 
 
 @router.callback_query(SettingsCallback.filter(F.action == "tz"))
@@ -124,80 +144,66 @@ async def callback_tz_select_preset(
     session: AsyncSession,
 ):
     """Apply selected preset timezone in 1 click."""
+    lang = normalize_lang(user.settings.language)
     tz_id = callback_data.value or "Europe/Kyiv"
     resolved = resolve_timezone_input(tz_id)
     if not resolved or not await set_user_timezone(session, user.id, resolved):
-        await call.answer("⚠️ Не удалось установить часовой пояс.", show_alert=True)
+        await call.answer(t("tz_invalid", lang)[:180], show_alert=True)
         return
 
     await state.clear()
     user.settings.timezone = resolved
-    short_label = TIMEZONE_LABELS.get(resolved, resolved)
-    await call.answer(f"✅ Установлено: {short_label}")
+    short_label = get_timezone_short_label(resolved, lang=lang)
+    await call.answer(f"✅ {short_label}")
     await show_timezone_picker(call, user)
 
 
 @router.callback_query(SettingsCallback.filter(F.action == "tz_custom"))
-async def callback_tz_custom_prompt(call: CallbackQuery, state: FSMContext):
+async def callback_tz_custom_prompt(call: CallbackQuery, state: FSMContext, user: User):
     """Prompt user to type any city, country, or UTC offset."""
+    lang = normalize_lang(user.settings.language)
     await call.answer()
     await state.set_state(SettingsStates.waiting_for_timezone_input)
-    text = (
-        "✍️ <b>Введите страну, город или часовой пояс:</b>\n\n"
-        "Примеры:\n"
-        "• <code>Украинское</code> / <code>Киев</code> / <code>Львов</code>\n"
-        "• <code>Польское</code> / <code>Варшава</code> / <code>Краков</code>\n"
-        "• <code>Берлин</code> / <code>Прага</code> / <code>Лондон</code> / <code>Вильнюс</code>\n"
-        "• <code>UTC+2</code> / <code>UTC+1</code> / <code>Europe/Warsaw</code>"
-    )
-    await safe_edit_or_answer(call, text, reply_markup=get_back_to_menu_keyboard())
+    await safe_edit_or_answer(call, t("tz_custom_prompt", lang), reply_markup=get_back_to_menu_keyboard(lang))
 
 
 @router.message(SettingsStates.waiting_for_timezone_input)
 async def process_tz_input(message: Message, state: FSMContext, user: User, session: AsyncSession):
     """Validate and update user timezone from natural text input."""
+    lang = normalize_lang(user.settings.language)
     if not message.text:
-        await message.answer("⚠️ Пожалуйста, отправьте название города или страны текстом.")
+        await message.answer(t("tz_text_only", lang))
         return
 
     resolved = resolve_timezone_input(message.text)
     if resolved and await set_user_timezone(session, user.id, resolved):
         await state.clear()
         user.settings.timezone = resolved
-        tz_display = format_timezone_display(resolved)
+        tz_display = format_timezone_display(resolved, lang=lang)
         now_local = to_local(utc_now(), resolved)
         local_clock = format_clock_time(now_local, user.settings.time_format)
         await message.answer(
-            f"✅ Часовой пояс установлен: <b>{tz_display}</b>\n🕐 Местное время: <b>{local_clock}</b>",
+            t("tz_updated", lang, tz_display=tz_display, clock=local_clock),
             parse_mode="HTML",
         )
         await show_settings_screen(message, user)
     else:
-        await message.answer(
-            "⚠️ Не удалось распознать часовой пояс.\n"
-            "Попробуйте написать город или страну, например: <code>Киев</code>, <code>Варшава</code>, "
-            "<code>Берлин</code>, <code>UTC+2</code> или выберите кнопкой в /timezone.",
-            parse_mode="HTML",
-        )
+        await message.answer(t("tz_invalid", lang), parse_mode="HTML")
 
 
 async def show_quiet_hours_screen(target, user: User):
     """Render quiet hours configuration submenu."""
     s = user.settings
-    status_str = "🟢 Включены" if s.quiet_hours_enabled else "🔴 Выключены"
+    lang = normalize_lang(s.language)
+    status_str = t("quiet_status_on", lang) if s.quiet_hours_enabled else t("quiet_status_off", lang)
     action_str = (
-        "🌅 Откладывать уведомления до конца тихих часов"
+        t("quiet_mode_delay_long", lang)
         if s.quiet_action == "delay"
-        else "🔕 Доставлять вовремя, но без звука"
+        else t("quiet_mode_silent_long", lang)
     )
-    text = (
-        f"🌙 <b>ТИХИЕ ЧАСЫ</b>\n\n"
-        f"Статус: <b>{status_str}</b>\n"
-        f"Период: <b>{s.quiet_start or '23:00'}–{s.quiet_end or '07:00'}</b>\n"
-        f"Режим: <b>{action_str}</b>\n\n"
-        f"<i>Настройте удобный режим ночных уведомлений:</i>"
-    )
-    await safe_edit_or_answer(target, text, reply_markup=get_quiet_hours_keyboard(s))
+    rng = f"{s.quiet_start or '23:00'}–{s.quiet_end or '07:00'}"
+    text = t("quiet_screen", lang, status=status_str, range=rng, mode=action_str)
+    await safe_edit_or_answer(target, text, reply_markup=get_quiet_hours_keyboard(s, lang=lang))
 
 
 @router.callback_query(SettingsCallback.filter(F.action == "quiet"))
@@ -211,6 +217,7 @@ async def callback_quiet_hours_menu(call: CallbackQuery, user: User):
 async def callback_quiet_toggle(call: CallbackQuery, user: User, session: AsyncSession):
     """Toggle quiet hours enabled/disabled."""
     s = user.settings
+    lang = normalize_lang(s.language)
     new_enabled = not s.quiet_hours_enabled
     await set_user_quiet_hours(
         session,
@@ -221,7 +228,7 @@ async def callback_quiet_toggle(call: CallbackQuery, user: User, session: AsyncS
         action=s.quiet_action or "silent",
     )
     s.quiet_hours_enabled = new_enabled
-    await call.answer("Тихие часы включены!" if new_enabled else "Тихие часы выключены!")
+    await call.answer(t("quiet_status_on", lang) if new_enabled else t("quiet_status_off", lang))
     await show_quiet_hours_screen(call, user)
 
 
@@ -245,7 +252,7 @@ async def callback_quiet_action(
     )
     s.quiet_hours_enabled = True
     s.quiet_action = new_action
-    await call.answer("Режим обновлён!")
+    await call.answer("✅")
     await show_quiet_hours_screen(call, user)
 
 
@@ -274,7 +281,7 @@ async def callback_quiet_range(
     s.quiet_hours_enabled = True
     s.quiet_start = start_str
     s.quiet_end = end_str
-    await call.answer(f"Установлено: {start_str}–{end_str}")
+    await call.answer(f"✅ {start_str}–{end_str}")
     await show_quiet_hours_screen(call, user)
 
 
@@ -284,33 +291,28 @@ async def callback_time_fmt_toggle(call: CallbackQuery, user: User, session: Asy
     new_fmt = "12h" if user.settings.time_format == "24h" else "24h"
     await crud.update_user_settings(session, user.id, time_format=new_fmt)
     user.settings.time_format = new_fmt
-    await call.answer(f"Формат времени: {new_fmt}")
+    await call.answer(f"🕐 {new_fmt}")
     await show_settings_screen(call, user)
 
 
 @router.callback_query(SettingsCallback.filter(F.action == "notifications_toggle"))
 async def callback_notifications_toggle(call: CallbackQuery, user: User, session: AsyncSession):
     """Toggle global notifications enabled/disabled."""
+    lang = normalize_lang(user.settings.language)
     new_val = not user.settings.notifications_enabled
     await crud.update_user_settings(session, user.id, notifications_enabled=new_val)
     user.settings.notifications_enabled = new_val
-    status_str = "включены" if new_val else "выключены"
-    await call.answer(f"Уведомления {status_str}!")
+    await call.answer(f"🔔 {t('notif_on', lang) if new_val else t('notif_off', lang)}")
     await show_settings_screen(call, user)
 
 
 @router.callback_query(SettingsCallback.filter(F.action == "first_day"))
 async def callback_first_day_toggle(call: CallbackQuery, user: User, session: AsyncSession):
     """Toggle first day of week (Monday vs Sunday)."""
+    lang = normalize_lang(user.settings.language)
     new_fd = 6 if user.settings.first_day_of_week == 0 else 0
     await crud.update_user_settings(session, user.id, first_day_of_week=new_fd)
     user.settings.first_day_of_week = new_fd
-    name = "Понедельник" if new_fd == 0 else "Воскресенье"
-    await call.answer(f"Первый день недели: {name}")
+    name = t("mon_full", lang) if new_fd == 0 else t("sun_full", lang)
+    await call.answer(f"📅 {name}")
     await show_settings_screen(call, user)
-
-
-@router.callback_query(SettingsCallback.filter(F.action == "lang"))
-async def callback_lang_info(call: CallbackQuery):
-    """Answer language button tap cleanly."""
-    await call.answer("Язык интерфейса: Русский (понимает также украинские названия городов)")

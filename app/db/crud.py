@@ -15,7 +15,8 @@ async def get_or_create_user(
     telegram_id: int,
     username: Optional[str] = None,
     first_name: Optional[str] = None,
-    default_tz: str = "Europe/Moscow"
+    default_tz: str = "Europe/Kyiv",
+    default_lang: str = "uk",
 ) -> User:
     """Fetch user by Telegram ID or create new user with default settings."""
     stmt = select(User).options(selectinload(User.settings)).where(User.telegram_id == telegram_id)
@@ -35,7 +36,7 @@ async def get_or_create_user(
         settings = UserSettings(
             user_id=user.id,
             timezone=default_tz,
-            language="ru",
+            language=default_lang,
             time_format="24h"
         )
         session.add(settings)

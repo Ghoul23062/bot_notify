@@ -1,4 +1,4 @@
-"""Voice transcription service supporting Groq Whisper, OpenAI Whisper, Gemini Audio, and Google Free Speech."""
+"""Voice transcription service supporting Ukrainian & Russian via Gemini Audio, Groq Whisper, OpenAI, and Google Speech."""
 
 import io
 import os
@@ -24,22 +24,24 @@ async def download_voice_file(bot: Bot, file_id: str) -> bytes:
     return stream.getvalue()
 
 
-async def transcribe_voice(audio_bytes: bytes) -> Optional[str]:
+async def transcribe_voice(audio_bytes: bytes, lang: str = "uk") -> Optional[str]:
     """
-    Transcribe audio bytes to Russian text.
+    Transcribe audio bytes to Ukrainian or Russian text (preserving speaker's actual language).
     Order of priority:
-      1. Groq Whisper (Whisper-large-v3, ultra-fast)
+      1. Groq Whisper (Whisper-large-v3, auto language / uk / ru)
       2. OpenAI Whisper
       3. Google Gemini Flash Lite (Multimodal Audio)
-      4. Google Free Speech API fallback
+      4. Google Free Speech API fallback (uk-UA / ru-RU)
     """
-    # 1. Try Groq Whisper (Whisper Large v3)
+    whisper_lang = "uk" if lang != "ru" else "ru"
+
+    # 1. Try Groq Whisper (Whisper Large v3 — omit fixed language so it natively auto-detects Ukrainian or Russian!)
     groq_key = settings.groq_api_key or (settings.ai_api_key if settings.ai_provider == "groq" else None)
     if groq_key:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 files = {"file": ("voice.ogg", audio_bytes, "audio/ogg")}
-                data = {"model": "whisper-large-v3", "language": "ru", "response_format": "json"}
+                data = {"model": "whisper-large-v3", "response_format": "json"}
                 res = await client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
                     headers={"Authorization": f"Bearer {groq_key}"},
@@ -60,7 +62,7 @@ async def transcribe_voice(audio_bytes: bytes) -> Optional[str]:
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 files = {"file": ("voice.ogg", audio_bytes, "audio/ogg")}
-                data = {"model": "whisper-1", "language": "ru"}
+                data = {"model": "whisper-1", "language": whisper_lang}
                 res = await client.post(
                     "https://api.openai.com/v1/audio/transcriptions",
                     headers={"Authorization": f"Bearer {settings.ai_api_key}"},
@@ -76,11 +78,15 @@ async def transcribe_voice(audio_bytes: bytes) -> Optional[str]:
         except Exception as e:
             logger.warning(f"OpenAI whisper transcription error: {e}")
 
-    # 3. Try Gemini Multimodal Audio (Gemini 3.1 Flash Lite)
+    # 3. Try Gemini Multimodal Audio (preserves Ukrainian or Russian exactly as spoken)
     if settings.ai_api_key and settings.ai_provider in ["gemini", "default"]:
         try:
             b64_audio = base64.b64encode(audio_bytes).decode("utf-8")
-            prompt = "Точно расшифруй аудиозапись на русском языке. Верни ТОЛЬКО текст того, что сказано вслух, без лишних пояснений и без кавычек."
+            prompt = (
+                "Точно розшифруй це голосове повідомлення (українською або російською мовою — "
+                "саме тією мовою, якою говорить людина). "
+                "Поверни ТІЛЬКИ розпізнаний текст без жодних пояснень і без лапок."
+            )
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key={settings.ai_api_key}"
 
             async with httpx.AsyncClient(timeout=20.0) as client:
@@ -96,10 +102,10 @@ async def transcribe_voice(audio_bytes: bytes) -> Optional[str]:
                 if res.status_code == 200:
                     data = res.json()
                     candidates = data.get("candidates", [])
-                    if candidates and len(candidates) > 0:
+                    if candidates:
                         parts = candidates[0].get("content", {}).get("parts", [])
-                        if parts and len(parts) > 0:
-                            text = parts[0].get("text", "").strip()
+                        if parts:
+                            text = parts[0].get("text", "").strip().strip("«»\"'")
                             if text:
                                 return text
                 else:
@@ -107,15 +113,17 @@ async def transcribe_voice(audio_bytes: bytes) -> Optional[str]:
         except Exception as e:
             logger.warning(f"Gemini audio transcription error: {e}", exc_info=True)
 
-    # 4. Try Google Free Speech API fallback
-    free_result = await _transcribe_google_free(audio_bytes)
-    if free_result:
-        return free_result
+    # 4. Try Google Free Speech API fallback (try user's primary locale first, then secondary)
+    locales = ["uk-UA", "ru-RU"] if lang != "ru" else ["ru-RU", "uk-UA"]
+    for loc in locales:
+        free_result = await _transcribe_google_free(audio_bytes, locale=loc)
+        if free_result:
+            return free_result
 
     return None
 
 
-async def _transcribe_google_free(audio_bytes: bytes) -> Optional[str]:
+async def _transcribe_google_free(audio_bytes: bytes, locale: str = "uk-UA") -> Optional[str]:
     """Free Chromium Web Speech recognition fallback using ffmpeg if available."""
     ogg_path = None
     flac_path = None
@@ -136,7 +144,7 @@ async def _transcribe_google_free(audio_bytes: bytes) -> Optional[str]:
             with open(flac_path, "rb") as f:
                 flac_data = f.read()
 
-            url = "https://www.google.com/speech-api/v2/recognize?client=chromium&lang=ru-RU&maxresults=1"
+            url = f"https://www.google.com/speech-api/v2/recognize?client=chromium&lang={locale}&maxresults=1"
             headers = {"Content-Type": "audio/x-flac; rate=16000"}
             async with httpx.AsyncClient(timeout=10.0) as client:
                 res = await client.post(url, headers=headers, content=flac_data)
@@ -145,9 +153,9 @@ async def _transcribe_google_free(audio_bytes: bytes) -> Optional[str]:
                         if line:
                             data = json.loads(line)
                             result = data.get("result", [])
-                            if result and len(result) > 0:
+                            if result:
                                 alt = result[0].get("alternative", [])
-                                if alt and len(alt) > 0:
+                                if alt:
                                     transcript = alt[0].get("transcript", "").strip()
                                     if transcript:
                                         return transcript

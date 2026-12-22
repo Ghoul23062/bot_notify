@@ -29,8 +29,8 @@ class UserSettings(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
-    timezone = Column(String(64), default="Europe/Moscow", nullable=False)
-    language = Column(String(10), default="ru", nullable=False)
+    timezone = Column(String(64), default="Europe/Kyiv", nullable=False)
+    language = Column(String(10), default="uk", nullable=False)
     time_format = Column(String(10), default="24h", nullable=False)  # "24h" or "12h"
     first_day_of_week = Column(Integer, default=0, nullable=False)  # 0=Monday, 6=Sunday
     quiet_hours_enabled = Column(Boolean, default=False, nullable=False)
@@ -49,7 +49,7 @@ class Reminder(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     text = Column(Text, nullable=False)
     due_at = Column(DateTime, nullable=False, index=True)  # UTC naive
-    timezone = Column(String(64), default="Europe/Moscow", nullable=False)
+    timezone = Column(String(64), default="Europe/Kyiv", nullable=False)
     status = Column(String(30), default="ACTIVE", nullable=False, index=True)  # ACTIVE, COMPLETED, SNOOZED, CANCELLED, PAUSED
     is_recurring = Column(Boolean, default=False, nullable=False)
     recurrence_rule = Column(String(255), nullable=True)  # e.g., "DAILY", "WEEKLY;BYDAY=MO,FR", "INTERVAL;HOURS=2"

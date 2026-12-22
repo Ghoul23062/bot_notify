@@ -79,7 +79,7 @@ async def create_new_reminder(
     recurrence_rule: Optional[str] = None
 ) -> Reminder:
     """Convert local target datetime to UTC and insert new Reminder record."""
-    tz_name = user.settings.timezone if user.settings else "Europe/Moscow"
+    tz_name = user.settings.timezone if user.settings else "Europe/Kyiv"
     due_at_utc = to_utc(target_dt_local, tz_name)
 
     return await crud.create_reminder(
@@ -143,6 +143,8 @@ async def snooze_reminder(
     delta = None
     if preset == "+5m":
         delta = datetime.timedelta(minutes=5)
+    elif preset == "+10m":
+        delta = datetime.timedelta(minutes=10)
     elif preset == "+15m":
         delta = datetime.timedelta(minutes=15)
     elif preset == "+30m":
@@ -151,6 +153,13 @@ async def snooze_reminder(
         delta = datetime.timedelta(hours=1)
     elif preset == "+3h":
         delta = datetime.timedelta(hours=3)
+    elif preset == "tonight":
+        tonight = now_local.replace(hour=19, minute=0, second=0, microsecond=0)
+        if tonight <= now_local:
+            tonight += datetime.timedelta(days=1)
+        new_due_utc = to_utc(tonight, user_tz)
+        updated = await crud.update_reminder_due_at(session, reminder_id, new_due_utc, status="SNOOZED")
+        return updated, tonight
     elif preset == "tomorrow":
         # Tomorrow at same hour/minute or 09:00 if past
         tmr = now_local + datetime.timedelta(days=1)

@@ -58,13 +58,20 @@ async def test_set_user_timezone_rejects_invalid_and_saves_canonical(
 
 
 def test_timezone_and_quiet_keyboards_callback_data_valid():
-    tz_kb = get_timezone_picker_keyboard("Europe/Warsaw")
+    tz_kb = get_timezone_picker_keyboard("Europe/Warsaw", lang="ru")
     buttons = [btn for row in tz_kb.inline_keyboard for btn in row]
     assert any("✅ 🇵🇱 Польское" in b.text for b in buttons)
     for b in buttons:
         assert len(b.callback_data.encode("utf-8")) <= 64
 
+    tz_kb_uk = get_timezone_picker_keyboard("Europe/Kyiv", lang="uk")
+    buttons_uk = [btn for row in tz_kb_uk.inline_keyboard for btn in row]
+    assert any("✅ 🇺🇦 Україна" in b.text for b in buttons_uk)
+    for b in buttons_uk:
+        assert len(b.callback_data.encode("utf-8")) <= 64
+
     mock_settings = MagicMock(
+        language="uk",
         quiet_hours_enabled=True,
         quiet_action="delay",
         quiet_start="23:00",
@@ -161,24 +168,23 @@ async def test_clarification_state_preserves_original_reminder_text(
         key=StorageKey(bot_id=1, chat_id=100, user_id=test_user.telegram_id),
     )
     await state.set_state(CreateReminderStates.waiting_for_time_clarification)
-    await state.set_data({"text": "купить молоко и хлеб"})
+    await state.set_data({"text": "купити молоко і хліб"})
 
     msg = MagicMock()
     msg.answer = AsyncMock()
-    # Make isinstance(msg, Message) check pass for confirmation screen via answer
-    from aiogram.types import Message
-    msg.__class__ = Message
 
     await _process_user_text_with_state(
         message=msg,
-        text="завтра в 15:00",
+        text="завтра о 15:00",
         state=state,
         user=test_user,
         user_tz="Europe/Kyiv",
         session=test_db_session,
+        lang="uk",
     )
 
-    assert await state.get_state() == CreateReminderStates.waiting_for_confirmation.state
-    draft = await state.get_data()
-    assert draft["text"] == "купить молоко и хлеб"
-    assert "15:00:00" in draft["target_dt_local"]
+    # Modern 1-step UX: replying with time immediately saves reminder in DB and clears state!
+    assert await state.get_state() is None
+    active = await crud.get_active_reminders_for_user(test_db_session, test_user.id)
+    assert len(active) == 1
+    assert active[0].text == "купити молоко і хліб"

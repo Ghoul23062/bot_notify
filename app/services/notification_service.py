@@ -1,4 +1,4 @@
-"""Notification delivery service with quiet hours, global toggle, and HTML-safe Telegram messaging."""
+"""Notification delivery service with quiet hours, global toggle, and localized HTML-safe Telegram messaging."""
 
 import logging
 from aiogram import Bot
@@ -16,6 +16,7 @@ from app.utils.datetime_utils import (
     utc_now,
     to_utc,
 )
+from app.utils.i18n import t, normalize_lang
 from app.bot.keyboards.inline import get_notification_actions_keyboard
 
 logger = logging.getLogger(__name__)
@@ -28,16 +29,13 @@ async def deliver_reminder_notification(
     user: User
 ) -> str:
     """
-    Deliver reminder notification to Telegram user.
-    Returns one of:
-      - "SENT": successfully delivered
-      - "DELAYED": shifted to end of quiet hours (keep reminder ACTIVE at new due_at)
-      - "SKIPPED_DISABLED": user disabled global notifications
-      - "FAILED": Telegram API error
+    Deliver reminder notification to Telegram user in their chosen language ('uk' or 'ru').
+    Returns one of: "SENT", "DELAYED", "SKIPPED_DISABLED", "FAILED".
     """
     settings = user.settings if user else None
-    user_tz = settings.timezone if settings else "Europe/Moscow"
+    user_tz = settings.timezone if settings else "Europe/Kyiv"
     time_fmt = settings.time_format if settings else "24h"
+    lang = normalize_lang(settings.language if settings else "uk")
 
     if settings and not settings.notifications_enabled:
         logger.info(f"Skipping notification for reminder {reminder.id}: user disabled notifications.")
@@ -46,7 +44,6 @@ async def deliver_reminder_notification(
     now_utc = utc_now()
     now_local = to_local(now_utc, user_tz)
 
-    # Check quiet hours
     disable_sound = False
     if settings and settings.quiet_hours_enabled:
         if is_in_quiet_hours(now_local, settings.quiet_start, settings.quiet_end):
@@ -61,15 +58,15 @@ async def deliver_reminder_notification(
 
     due_local = to_local(reminder.due_at, user_tz)
     time_str = format_clock_time(due_local, time_fmt)
-    rec_line = "\n🔁 <i>Повторяющееся</i>" if reminder.is_recurring else ""
+    rec_part = f" • {t('recurring_tag', lang)}" if reminder.is_recurring else ""
 
     text_msg = (
-        f"🔔 <b>НАПОМИНАНИЕ</b>\n\n"
-        f"<b>{escape_html(reminder.text)}</b>\n\n"
-        f"⏰ {time_str}{rec_line}"
+        f"{t('notification_title', lang)}\n\n"
+        f"📌 <b>{escape_html(reminder.text)}</b>\n"
+        f"⏰ {time_str}{rec_part}"
     )
 
-    reply_markup = get_notification_actions_keyboard(reminder.id)
+    reply_markup = get_notification_actions_keyboard(reminder.id, lang=lang)
 
     try:
         await bot.send_message(
