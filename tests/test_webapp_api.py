@@ -311,6 +311,8 @@ async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
         assert "ambient-stage" in text
         assert "orbit-ring" in text
         assert "heroCard" in text
+        assert "hero-plate" in text
+        assert "heroFloat3d" in text
         assert "applyPalette" in text
         assert "spawnSparkleBurst" in text
         assert '<link rel="stylesheet"' not in text

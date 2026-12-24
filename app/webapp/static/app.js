@@ -333,6 +333,16 @@
     card.addEventListener("pointercancel", resetTilt);
 
     card.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!e.touches || !e.touches.length) return;
+        isPointerTilting = true;
+        const touch = e.touches[0];
+        updateFromPoint(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+    card.addEventListener(
       "touchmove",
       (e) => {
         if (!e.touches || !e.touches.length) return;
@@ -351,6 +361,7 @@
         "deviceorientation",
         (e) => {
           if (isPointerTilting || e.beta === null || e.gamma === null) return;
+          card.classList.add("is-gyro");
           const rx = Math.max(-6, Math.min(6, (e.beta - 42) * 0.14));
           const ry = Math.max(-6, Math.min(6, e.gamma * 0.18));
           const mx = 50 + ry * 5;
