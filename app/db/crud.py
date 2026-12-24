@@ -2,10 +2,11 @@
 
 import datetime
 from typing import Optional, List, Sequence
-from sqlalchemy import select, update, delete, and_, or_
+from sqlalchemy import select, update, delete, and_, or_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.db.database import notify_scheduler_changed
 from app.db.models import User, UserSettings, Reminder, ReminderSchedule, Notification
 from app.utils.datetime_utils import utc_now, to_utc, to_local
 
@@ -110,6 +111,7 @@ async def create_reminder(
     session.add(reminder)
     await session.commit()
     await session.refresh(reminder)
+    notify_scheduler_changed()
     return reminder
 
 
@@ -249,6 +251,7 @@ async def update_reminder_status(
         if status == "COMPLETED":
             reminder.completed_at = utc_now()
         await session.commit()
+        notify_scheduler_changed()
     return reminder
 
 
@@ -265,6 +268,7 @@ async def update_reminder_due_at(
         reminder.status = status
         reminder.updated_at = utc_now()
         await session.commit()
+        notify_scheduler_changed()
     return reminder
 
 
@@ -287,6 +291,7 @@ async def delete_reminder(session: AsyncSession, reminder_id: int) -> bool:
     stmt = delete(Reminder).where(Reminder.id == reminder_id)
     result = await session.execute(stmt)
     await session.commit()
+    notify_scheduler_changed()
     return result.rowcount > 0
 
 
@@ -321,6 +326,15 @@ async def set_last_context_reminder(session: AsyncSession, user_id: int, reminde
         .values(is_last_context=True, updated_at=utc_now())
     )
     await session.commit()
+
+
+async def get_next_due_timestamp(session: AsyncSession) -> Optional[datetime.datetime]:
+    """Return earliest upcoming due_at timestamp across active/snoozed reminders."""
+    stmt = select(func.min(Reminder.due_at)).where(
+        Reminder.status.in_(["ACTIVE", "SNOOZED"])
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
 
 
 async def get_due_reminders(session: AsyncSession, current_utc_time: datetime.datetime) -> Sequence[Reminder]:

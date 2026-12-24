@@ -16,6 +16,7 @@ from aiohttp import web
 
 from app.config import settings
 from app.utils.logging import setup_logging
+from app.db import database as db_module
 from app.db.database import init_db
 from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.user_middleware import UserMiddleware
@@ -49,7 +50,8 @@ def build_webhook_secret(bot_token: str, explicit_secret: Optional[str] = None) 
 
 async def handle_health_check(request: web.Request) -> web.Response:
     """Simple HTTP healthcheck endpoint for Render and uptime monitors."""
-    return web.Response(text="OK", status=200)
+    db_mode = "fallback-sqlite" if db_module.using_fallback_db else "primary"
+    return web.Response(text="OK", status=200, headers={"X-DB-Mode": db_mode})
 
 
 async def keepalive_loop(health_url: str, interval_seconds: int) -> None:

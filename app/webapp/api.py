@@ -11,7 +11,7 @@ from aiohttp import web
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.database import AsyncSessionLocal
+from app.db.database import AsyncSessionLocal, notify_scheduler_changed
 from app.db import crud
 from app.db.models import User, Reminder
 from app.webapp.auth import validate_telegram_init_data
@@ -507,6 +507,7 @@ async def api_update_reminder(request: web.Request) -> web.Response:
 
         reminder.updated_at = utc_now()
         await session.commit()
+        notify_scheduler_changed()
 
         state = await build_bootstrap_state(session, user)
         return web.json_response({"ok": True, "state": state})
@@ -548,6 +549,7 @@ async def api_complete_reminder(request: web.Request) -> web.Response:
             reminder.completed_at = None
             reminder.updated_at = now_u
             await session.commit()
+            notify_scheduler_changed()
         elif rec_done_today:
             # Undo today's completion on a recurring task: clear completed_at and restore today's slot if still ahead
             today_slot_local = now_local.replace(
@@ -562,6 +564,7 @@ async def api_complete_reminder(request: web.Request) -> web.Response:
             reminder.status = "ACTIVE"
             reminder.updated_at = now_u
             await session.commit()
+            notify_scheduler_changed()
         else:
             await mark_reminder_completed(session, reminder.id, user_tz)
 
