@@ -1,18 +1,30 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" data-palette="aurora" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="color-scheme" content="dark light" />
   <title>bot_notify — Smart Reminders</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/styles.css?v=2" />
+  <link rel="stylesheet" href="/app/styles.css?v=3" />
 </head>
 <body>
-  <!-- Loading Splash -->
+  <!-- Ambient 3D Background Stage -->
+  <div class="ambient-stage" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="spatial-grid"></div>
+  </div>
+
+  <!-- 3D Gyroscope Loading Splash -->
   <div id="splash" class="splash">
-    <div class="splash-orb"></div>
-    <div class="splash-spinner"></div>
+    <div class="gyro-loader" aria-hidden="true">
+      <div class="gyro-ring r1"></div>
+      <div class="gyro-ring r2"></div>
+      <div class="gyro-ring r3"></div>
+      <div class="gyro-core"></div>
+    </div>
     <p id="splashText" class="splash-label">Завантаження нагадувань…</p>
   </div>
 
@@ -34,41 +46,55 @@
         <span class="greeting-sub" id="greetingSub">Розумний планер</span>
         <h1 class="greeting-title" id="greetingTitle">Привіт 👋</h1>
       </div>
-      <button type="button" id="tzPillBtn" class="tz-pill" aria-label="Timezone">
-        <span id="tzPillLabel">🇺🇦 Київ</span>
-        <span class="tz-dot">•</span>
-        <strong id="tzPillClock">12:00</strong>
-      </button>
+      <div class="top-actions">
+        <button type="button" id="themeCycleBtn" class="theme-cycle-btn" aria-label="Theme">🎨</button>
+        <button type="button" id="tzPillBtn" class="tz-pill" aria-label="Timezone">
+          <span id="tzPillLabel">🇺🇦 Київ</span>
+          <span class="tz-dot">•</span>
+          <strong id="tzPillClock">12:00</strong>
+        </button>
+      </div>
     </header>
 
     <!-- VIEW 1: TASKS & CALENDAR -->
     <section id="tasksView" class="view-section">
-      <!-- Hero Daily Progress Card -->
-      <div class="hero-card">
-        <div class="hero-ring-wrap">
-          <svg class="progress-ring" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
-            <circle class="ring-bg" cx="38" cy="38" r="31" />
-            <circle id="progressArc" class="ring-fg" cx="38" cy="38" r="31" stroke-dasharray="194.78" stroke-dashoffset="194.78" />
-          </svg>
-          <div class="ring-center">
-            <span id="ringPercent">0%</span>
+      <!-- 3D Interactive Hero Stage -->
+      <div class="hero-stage">
+        <div id="heroCard" class="hero-card">
+          <div class="hero-glare" aria-hidden="true"></div>
+          <div class="hero-ring-wrap">
+            <div class="orbit-ring" aria-hidden="true"></div>
+            <div class="orbit-ring orbit-ring-2" aria-hidden="true"></div>
+            <svg class="progress-ring" width="80" height="80" viewBox="0 0 76 76" aria-hidden="true">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="var(--ring-start)" />
+                  <stop offset="100%" stop-color="var(--ring-end)" />
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="38" cy="38" r="31" />
+              <circle id="progressArc" class="ring-fg" cx="38" cy="38" r="31" stroke="url(#ringGrad)" stroke-dasharray="194.78" stroke-dashoffset="194.78" />
+            </svg>
+            <div class="ring-center">
+              <span id="ringPercent">0%</span>
+            </div>
           </div>
-        </div>
-        <div class="hero-stats">
-          <h2 id="heroHeadline">План на сьогодні</h2>
-          <p id="heroSubtitle" class="hero-sub">Усі задачі під контролем</p>
-          <div class="hero-kpis">
-            <div class="kpi-chip">
-              <span class="kpi-num" id="kpiToday">0</span>
-              <span class="kpi-lbl" id="kpiTodayLbl">сьогодні</span>
-            </div>
-            <div class="kpi-chip">
-              <span class="kpi-num" id="kpiDone">0</span>
-              <span class="kpi-lbl" id="kpiDoneLbl">виконано</span>
-            </div>
-            <div class="kpi-chip">
-              <span class="kpi-num" id="kpiActive">0</span>
-              <span class="kpi-lbl" id="kpiActiveLbl">активних</span>
+          <div class="hero-stats">
+            <h2 id="heroHeadline">План на сьогодні</h2>
+            <p id="heroSubtitle" class="hero-sub">Усі задачі під контролем</p>
+            <div class="hero-kpis">
+              <div class="kpi-chip">
+                <span class="kpi-num" id="kpiToday">0</span>
+                <span class="kpi-lbl" id="kpiTodayLbl">сьогодні</span>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-num" id="kpiDone">0</span>
+                <span class="kpi-lbl" id="kpiDoneLbl">виконано</span>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-num" id="kpiActive">0</span>
+                <span class="kpi-lbl" id="kpiActiveLbl">активних</span>
+              </div>
             </div>
           </div>
         </div>
@@ -131,6 +157,29 @@
 
     <!-- VIEW 2: SETTINGS -->
     <section id="settingsView" class="view-section hidden">
+      <!-- 3D Theme Palette Picker -->
+      <div class="settings-group">
+        <h3 class="settings-heading" id="setPaletteHeading">🎨 Стиль оформлення</h3>
+        <div id="paletteGrid" class="palette-grid">
+          <button type="button" class="palette-card" data-palette="aurora">
+            <span class="pal-orb pal-aurora"></span>
+            <span class="pal-name" id="palNameAurora">Aurora</span>
+          </button>
+          <button type="button" class="palette-card" data-palette="obsidian">
+            <span class="pal-orb pal-obsidian"></span>
+            <span class="pal-name" id="palNameObsidian">OLED Gold</span>
+          </button>
+          <button type="button" class="palette-card" data-palette="sunset">
+            <span class="pal-orb pal-sunset"></span>
+            <span class="pal-name" id="palNameSunset">Velvet</span>
+          </button>
+          <button type="button" class="palette-card" data-palette="porcelain">
+            <span class="pal-orb pal-porcelain"></span>
+            <span class="pal-name" id="palNamePorcelain">Daylight</span>
+          </button>
+        </div>
+      </div>
+
       <div class="settings-group">
         <h3 class="settings-heading" id="setLangHeading">🌐 Мова інтерфейсу</h3>
         <div class="segmented-2">
@@ -308,9 +357,12 @@
     </form>
   </dialog>
 
+  <!-- 3D Particle Sparkle Effects Overlay -->
+  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=2"></script>
+  <script src="/app/app.js?v=3"></script>
 </body>
 </html>

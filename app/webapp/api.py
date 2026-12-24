@@ -1,6 +1,7 @@
 """Authenticated JSON REST API and static asset handlers for the bot_notify Telegram Mini App."""
 
 import os
+import re
 import gzip
 import datetime
 import logging
@@ -278,22 +279,19 @@ def _get_inlined_webapp_bundle() -> Tuple[str, bytes]:
     css_raw = css_file.read_text(encoding="utf-8")
     js_raw = js_file.read_text(encoding="utf-8")
 
-    # Inline CSS and JS to save 2 full transatlantic HTTP round-trips on open
-    for css_tag in (
-        '<link rel="stylesheet" href="/app/styles.css?v=2" />',
-        '<link rel="stylesheet" href="/app/styles.css" />',
-    ):
-        if css_tag in html_raw:
-            html_raw = html_raw.replace(css_tag, f"<style>\n{css_raw}\n</style>")
-            break
-
-    for js_tag in (
-        '<script src="/app/app.js?v=2"></script>',
-        '<script src="/app/app.js"></script>',
-    ):
-        if js_tag in html_raw:
-            html_raw = html_raw.replace(js_tag, f"<script>\n{js_raw}\n</script>")
-            break
+    # Inline CSS and JS via regex (using lambda so backslashes in CSS/JS aren't treated as backreferences)
+    html_raw = re.sub(
+        r'<link\s+rel="stylesheet"\s+href="/app/styles\.css(?:\?[^"]*)?"\s*/?>',
+        lambda _: f"<style>\n{css_raw}\n</style>",
+        html_raw,
+        count=1,
+    )
+    html_raw = re.sub(
+        r'<script\s+src="/app/app\.js(?:\?[^"]*)?"></script>',
+        lambda _: f"<script>\n{js_raw}\n</script>",
+        html_raw,
+        count=1,
+    )
 
     gz_bytes = gzip.compress(html_raw.encode("utf-8"), compresslevel=6)
     _BUNDLE_CACHE["mtime"] = mtime

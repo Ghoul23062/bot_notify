@@ -1,10 +1,19 @@
-/* Turbo-Speed Interactive Telegram Mini App Logic for bot_notify (Instant Cache + 0ms Optimistic UI) */
+/* Spatial Aurora Glass + 3D Animated Logic for bot_notify Mini App (Instant Cache + 0ms Optimistic UI) */
 
 (() => {
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const initData = tg ? tg.initData || "" : "";
   const tgUserId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "guest";
   const CACHE_KEY = `bot_notify_state_v3_${tgUserId}`;
+  const PALETTE_KEY = "bot_notify_palette_v1";
+
+  const PALETTE_ORDER = ["aurora", "obsidian", "sunset", "porcelain"];
+  const PALETTES = {
+    aurora: { header: "#050810", bg: "#050810", light: false, sparks: ["#22d3ee", "#34d399", "#f472b6", "#f8fafc"] },
+    obsidian: { header: "#000000", bg: "#000000", light: false, sparks: ["#fbbf24", "#f59e0b", "#fb7185", "#fffbeb"] },
+    sunset: { header: "#0f0714", bg: "#0f0714", light: false, sparks: ["#f472b6", "#fb923c", "#c084fc", "#fdf4ff"] },
+    porcelain: { header: "#eef4f9", bg: "#eef4f9", light: true, sparks: ["#0284c7", "#059669", "#e11d48", "#fbbf24"] },
+  };
 
   const UI_STRINGS = {
     uk: {
@@ -64,6 +73,9 @@
       lblHours: "Інтервал у годинах:",
       saveNew: "Створити нагадування",
       saveEdit: "Зберегти зміни",
+      setPalette: "🎨 Стиль та 3D-тема",
+      palNames: { aurora: "Aurora", obsidian: "OLED Gold", sunset: "Velvet", porcelain: "Daylight" },
+      toastTheme: (name) => `🎨 Тема: ${name}`,
       setLang: "🌐 Мова інтерфейсу",
       setTz: "🌍 Часовий пояс",
       setTzCur: (d, c) => `Активний: ${d} • Зараз ${c}`,
@@ -80,6 +92,7 @@
       toastCreated: "✅ Нагадування створено!",
       toastSaved: "✅ Зміни збережено!",
       toastDone: "🎉 Виконано!",
+      toastAllDone: "🏆 100% на сьогодні виконано!",
       toastRestored: "↩️ Повернуто в активні",
       toastSnoozed: "💤 Відкладено!",
       toastDeleted: "🗑 Видалено",
@@ -144,6 +157,9 @@
       lblHours: "Интервал в часах:",
       saveNew: "Создать напоминание",
       saveEdit: "Сохранить изменения",
+      setPalette: "🎨 Стиль и 3D-тема",
+      palNames: { aurora: "Aurora", obsidian: "OLED Gold", sunset: "Velvet", porcelain: "Daylight" },
+      toastTheme: (name) => `🎨 Тема: ${name}`,
       setLang: "🌐 Язык интерфейса",
       setTz: "🌍 Часовой пояс",
       setTzCur: (d, c) => `Активный: ${d} • Сейчас ${c}`,
@@ -160,6 +176,7 @@
       toastCreated: "✅ Напоминание создано!",
       toastSaved: "✅ Изменения сохранены!",
       toastDone: "🎉 Выполнено!",
+      toastAllDone: "🏆 100% на сегодня выполнено!",
       toastRestored: "↩️ Возвращено в активные",
       toastSnoozed: "💤 Отложено!",
       toastDeleted: "🗑 Удалено",
@@ -171,6 +188,7 @@
 
   // App State
   let appState = null;
+  let currentPalette = "aurora";
   let activeTab = "all";
   let selectedDateFilter = null;
   let searchQuery = "";
@@ -180,11 +198,171 @@
   let selectedWeekdays = new Set(["MO"]);
   let lastSmartPreview = null;
   let pendingMutations = 0;
+  let shouldAnimateList = true;
+  let isPointerTilting = false;
   let previewTimer = null;
   let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
+  const reducedMotion = Boolean(
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 
+  // --- Auto-Category Classifier ---
+  const CATEGORY_RULES = [
+    { id: "health", icon: "💊", re: /вітамін|витамин|таблет|лікар|врач|стоматолог|аналіз|анализ|спорт|трен|зал|біг|бег|вода|воду|здоров/i },
+    { id: "finance", icon: "💳", re: /оплат|банк|підписк|подписк|рахунок|счет|грош|ден|кредит|інтернет|интернет|комунал|оренд|аренд|зарплат/i },
+    { id: "meeting", icon: "📍", re: /подзвон|позвон|зателефон|дзвінок|звонок|зустріч|встреч|збаразьк|вул|ул\.|пошт|почт|посилк|посылк|літак|поїзд|поезд|прийом|приём|запис/i },
+  ];
+
+  function detectTaskCategory(text, isRecurring) {
+    const t = text || "";
+    for (const rule of CATEGORY_RULES) {
+      if (rule.re.test(t)) return { id: rule.id, icon: rule.icon };
+    }
+    if (isRecurring) return { id: "habit", icon: "🔁" };
+    return { id: "default", icon: "✦" };
+  }
+
+  // --- Palette Manager ---
+  function loadSavedPalette() {
+    try {
+      const saved = localStorage.getItem(PALETTE_KEY);
+      if (saved && PALETTES[saved]) return saved;
+    } catch (_) {}
+    if (tg && tg.colorScheme === "light") return "porcelain";
+    if (!tg && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+      return "porcelain";
+    }
+    return "aurora";
+  }
+
+  function applyPalette(name, persist = true) {
+    const target = PALETTES[name] ? name : "aurora";
+    const meta = PALETTES[target];
+    currentPalette = target;
+
+    document.documentElement.setAttribute("data-palette", target);
+    document.documentElement.setAttribute("data-theme", meta.light ? "light" : "dark");
+
+    if (tg) {
+      try {
+        tg.setHeaderColor(meta.header);
+        tg.setBackgroundColor(meta.bg);
+      } catch (_) {}
+    }
+
+    if (persist) {
+      try { localStorage.setItem(PALETTE_KEY, target); } catch (_) {}
+    }
+
+    document.querySelectorAll("#paletteGrid .palette-card").forEach((card) => {
+      card.classList.toggle("active", card.dataset.palette === target);
+    });
+  }
+
+  // --- 3D Particle Sparkle Burst ---
+  function spawnSparkleBurst(clientX, clientY, count = 12) {
+    if (reducedMotion) return;
+    const layer = $("fxLayer");
+    if (!layer) return;
+
+    const paletteColors = (PALETTES[currentPalette] || PALETTES.aurora).sparks;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement("span");
+      p.className = "fx-particle";
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const dist = 34 + Math.random() * 54;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 12;
+      const rot = (Math.random() > 0.5 ? 1 : -1) * (160 + Math.random() * 200);
+      const size = 5 + Math.random() * 5;
+
+      p.style.left = `${clientX}px`;
+      p.style.top = `${clientY}px`;
+      p.style.width = `${size}px`;
+      p.style.height = `${size}px`;
+      p.style.borderRadius = i % 2 === 0 ? "50%" : "2px";
+      p.style.background = paletteColors[i % paletteColors.length];
+      p.style.boxShadow = `0 0 8px ${paletteColors[i % paletteColors.length]}`;
+      p.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+      p.style.setProperty("--dy", `${dy.toFixed(1)}px`);
+      p.style.setProperty("--rot", `${rot.toFixed(0)}deg`);
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), 650);
+    }
+  }
+
+  // --- Interactive 3D Hero Tilt (Pointer + Touch + Subtle Gyroscope) ---
+  function setHeroTilt(rxDeg, ryDeg, mxPct = 50, myPct = 20) {
+    const card = $("heroCard");
+    if (!card) return;
+    card.style.setProperty("--rx", `${rxDeg.toFixed(2)}deg`);
+    card.style.setProperty("--ry", `${ryDeg.toFixed(2)}deg`);
+    card.style.setProperty("--mx", `${mxPct.toFixed(1)}%`);
+    card.style.setProperty("--my", `${myPct.toFixed(1)}%`);
+  }
+
+  function bindHero3DTilt() {
+    const card = $("heroCard");
+    if (!card || reducedMotion) return;
+
+    const updateFromPoint = (clientX, clientY) => {
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = Math.max(-0.5, Math.min(0.5, (clientX - rect.left) / rect.width - 0.5));
+      const ny = Math.max(-0.5, Math.min(0.5, (clientY - rect.top) / rect.height - 0.5));
+      card.classList.add("is-tilting");
+      setHeroTilt(-ny * 16, nx * 18, (nx + 0.5) * 100, (ny + 0.5) * 100);
+    };
+
+    const resetTilt = () => {
+      isPointerTilting = false;
+      card.classList.remove("is-tilting");
+      setHeroTilt(0, 0, 28, 18);
+    };
+
+    card.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || e.buttons > 0 || e.pressure > 0) {
+        isPointerTilting = true;
+        updateFromPoint(e.clientX, e.clientY);
+      }
+    });
+    card.addEventListener("pointerleave", resetTilt);
+    card.addEventListener("pointerup", resetTilt);
+    card.addEventListener("pointercancel", resetTilt);
+
+    card.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!e.touches || !e.touches.length) return;
+        isPointerTilting = true;
+        const touch = e.touches[0];
+        updateFromPoint(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+    card.addEventListener("touchend", resetTilt, { passive: true });
+    card.addEventListener("touchcancel", resetTilt, { passive: true });
+
+    // Subtle device gyroscope tilt when tilting phone
+    if (window.DeviceOrientationEvent) {
+      window.addEventListener(
+        "deviceorientation",
+        (e) => {
+          if (isPointerTilting || e.beta === null || e.gamma === null) return;
+          const rx = Math.max(-6, Math.min(6, (e.beta - 42) * 0.14));
+          const ry = Math.max(-6, Math.min(6, e.gamma * 0.18));
+          const mx = 50 + ry * 5;
+          const my = 32 - rx * 4;
+          setHeroTilt(rx, ry, mx, my);
+        },
+        { passive: true }
+      );
+    }
+  }
+
+  // --- Cache & Optimistic Sync ---
   function saveStateCache(st) {
     try {
       if (st) localStorage.setItem(CACHE_KEY, JSON.stringify(st));
@@ -284,16 +462,8 @@
     if (tg) {
       tg.ready();
       tg.expand();
-      const scheme = tg.colorScheme === "light" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", scheme);
-      try {
-        tg.setHeaderColor(scheme === "light" ? "#f2f5fb" : "#0b0e17");
-        tg.setBackgroundColor(scheme === "light" ? "#f2f5fb" : "#0b0e17");
-      } catch (_) {}
-    } else {
-      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-      document.documentElement.setAttribute("data-theme", prefersLight ? "light" : "dark");
     }
+    applyPalette(loadSavedPalette(), false);
   }
 
   async function apiCall(path, method = "GET", body = null) {
@@ -337,6 +507,11 @@
     const offset = circumference - (pct / 100) * circumference;
     $("progressArc").style.strokeDashoffset = String(offset);
     $("ringPercent").textContent = `${pct}%`;
+
+    const heroCard = $("heroCard");
+    if (heroCard) {
+      heroCard.classList.toggle("is-complete", totalToday > 0 && st.today_remaining_count === 0);
+    }
 
     $("heroHeadline").textContent = s.heroTitle;
     if (totalToday === 0) {
@@ -431,6 +606,7 @@
     allPill.addEventListener("click", () => {
       haptic("select");
       selectedDateFilter = null;
+      shouldAnimateList = true;
       renderAll();
     });
     strip.appendChild(allPill);
@@ -466,6 +642,7 @@
         if (selectedDateFilter && activeTab === "completed") {
           activeTab = "all";
         }
+        shouldAnimateList = true;
         renderAll();
       });
       strip.appendChild(btn);
@@ -543,6 +720,9 @@
     const container = $("remindersList");
     container.replaceChildren();
 
+    const animateThisRender = shouldAnimateList;
+    shouldAnimateList = false;
+
     const items = getFilteredReminders();
     if (items.length === 0) {
       const box = document.createElement("div");
@@ -564,20 +744,27 @@
       return;
     }
 
-    for (const r of items) {
+    items.forEach((r, idx) => {
       const isOneTimeCompleted = r.status === "COMPLETED";
       const isChecked = isOneTimeCompleted || Boolean(r.completed_today);
       const isPaused = r.status === "PAUSED";
       const isTemp = r.id < 0;
+      const cat = detectTaskCategory(r.text, r.is_recurring);
+
       const card = document.createElement("div");
+      card.dataset.cat = cat.id;
       card.className = [
         "rem-card",
+        animateThisRender ? "anim-enter" : "",
         isOneTimeCompleted ? "is-completed" : "",
         isPaused ? "is-paused" : "",
         r.is_urgent && !isChecked ? "is-urgent" : "",
       ]
         .filter(Boolean)
         .join(" ");
+      if (animateThisRender) {
+        card.style.setProperty("--i", String(Math.min(idx, 8)));
+      }
 
       const mainRow = document.createElement("div");
       mainRow.className = "rem-main-row";
@@ -590,8 +777,27 @@
       checkBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (isTemp) return;
+        const rect = checkBtn.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const completing = !isChecked;
         haptic("success");
-        showToast(isChecked ? L().toastRestored : L().toastDone);
+
+        if (completing) {
+          spawnSparkleBurst(cx, cy, 12);
+        }
+
+        const wasRemainingOne = appState.stats.today_remaining_count === 1 && r.is_today && completing;
+        showToast(wasRemainingOne ? L().toastAllDone : completing ? L().toastDone : L().toastRestored);
+
+        if (wasRemainingOne) {
+          const arcEl = $("progressArc");
+          if (arcEl) {
+            const ar = arcEl.getBoundingClientRect();
+            setTimeout(() => spawnSparkleBurst(ar.left + ar.width / 2, ar.top + ar.height / 2, 20), 120);
+          }
+        }
+
         runOptimistic(
           () => optimisticToggleComplete(r.id),
           () => apiCall(`/api/reminders/${r.id}/complete`, "POST")
@@ -654,8 +860,13 @@
         meta.appendChild(snPill);
       }
 
+      const catBadge = document.createElement("span");
+      catBadge.className = "cat-badge";
+      catBadge.textContent = cat.icon;
+      catBadge.setAttribute("aria-hidden", "true");
+
       body.append(title, meta);
-      mainRow.append(checkBtn, body);
+      mainRow.append(checkBtn, body, catBadge);
       card.appendChild(mainRow);
 
       if (expandedCardId === r.id && !isTemp) {
@@ -746,13 +957,22 @@
       }
 
       container.appendChild(card);
-    }
+    });
   }
 
   function renderSettings() {
     const s = L();
     const cfg = appState.settings;
     const clk = appState.clock;
+
+    $("setPaletteHeading").textContent = s.setPalette;
+    $("palNameAurora").textContent = s.palNames.aurora;
+    $("palNameObsidian").textContent = s.palNames.obsidian;
+    $("palNameSunset").textContent = s.palNames.sunset;
+    $("palNamePorcelain").textContent = s.palNames.porcelain;
+    document.querySelectorAll("#paletteGrid .palette-card").forEach((card) => {
+      card.classList.toggle("active", card.dataset.palette === currentPalette);
+    });
 
     $("setLangHeading").textContent = s.setLang;
     $("langUkBtn").classList.toggle("active", cfg.language === "uk");
@@ -891,10 +1111,12 @@
   function switchMainView(viewName) {
     haptic("select");
     const isTasks = viewName === "tasks";
+    if (isTasks) shouldAnimateList = true;
     $("tasksView").classList.toggle("hidden", !isTasks);
     $("settingsView").classList.toggle("hidden", isTasks);
     $("navTasksBtn").classList.toggle("active", isTasks);
     $("navSettingsBtn").classList.toggle("active", !isTasks);
+    if (isTasks && appState) renderRemindersList();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -906,8 +1128,32 @@
     $("tzPillBtn").addEventListener("click", () => switchMainView("settings"));
     $("openCreateBtn").addEventListener("click", () => openEditor(null));
 
+    // Quick Palette Cycle Pill
+    $("themeCycleBtn").addEventListener("click", (e) => {
+      haptic("select");
+      const nextIdx = (PALETTE_ORDER.indexOf(currentPalette) + 1) % PALETTE_ORDER.length;
+      const nextPalette = PALETTE_ORDER[nextIdx];
+      applyPalette(nextPalette, true);
+      const rect = e.currentTarget.getBoundingClientRect();
+      spawnSparkleBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+      showToast(L().toastTheme(L().palNames[nextPalette] || nextPalette));
+    });
+
+    // Settings Palette Swatch Cards
+    document.querySelectorAll("#paletteGrid .palette-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        haptic("select");
+        const pal = card.dataset.palette;
+        applyPalette(pal, true);
+        const rect = card.getBoundingClientRect();
+        spawnSparkleBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+        showToast(L().toastTheme(L().palNames[pal] || pal));
+      });
+    });
+
     $("clearDateFilterBtn").addEventListener("click", () => {
       selectedDateFilter = null;
+      shouldAnimateList = true;
       renderAll();
     });
 
@@ -915,6 +1161,7 @@
       btn.addEventListener("click", () => {
         haptic("select");
         activeTab = btn.dataset.tab;
+        shouldAnimateList = true;
         renderAll();
       });
     });
@@ -970,6 +1217,12 @@
       selectedDateFilter = null;
       if (activeTab === "completed") activeTab = "all";
       showToast(L().toastCreated);
+
+      const submitBtn = $("smartSubmitBtn");
+      if (submitBtn) {
+        const r = submitBtn.getBoundingClientRect();
+        spawnSparkleBurst(r.left + r.width / 2, r.top + r.height / 2, 10);
+      }
 
       const tempId = -Date.now();
       const todayIso = appState.clock.now_date;
@@ -1153,6 +1406,8 @@
     });
     $("fmt24Btn").addEventListener("click", () => updateSettings({ time_format: "24h" }));
     $("fmt12Btn").addEventListener("click", () => updateSettings({ time_format: "12h" }));
+
+    bindHero3DTilt();
   }
 
   function tickLiveClock() {
@@ -1182,7 +1437,6 @@
       return;
     }
 
-    // 1. Instant 0.02s boot from on-device cache if available!
     const cached = loadStateCache();
     if (cached && cached.settings && cached.stats) {
       appState = cached;
@@ -1191,7 +1445,6 @@
       renderAll();
     }
 
-    // 2. Background revalidation from server
     try {
       const res = await apiCall("/api/bootstrap");
       if (pendingMutations === 0) {

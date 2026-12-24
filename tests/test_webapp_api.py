@@ -294,14 +294,26 @@ async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
     await parse_reminder_input("наступного четверга після обіду звіт", dt_mod.datetime(2026, 12, 22, 12, 0))
     mock_ai.assert_awaited_once()
 
-    # 2. Verify /app serves inlined CSS + JS in 1 single gzipped response
+    # 2. Verify /app serves inlined CSS + JS in 1 single compact gzipped response with 3D redesign layers
+    import gzip as gzip_mod
+    from app.webapp.api import _get_inlined_webapp_bundle
+
     app = create_web_app()
     async with TestClient(TestServer(app)) as client:
         resp = await client.get("/app", headers={"Accept-Encoding": "gzip"})
         assert resp.status == 200
+        assert resp.headers.get("Content-Encoding") == "gzip"
+        _, wire_gzip = _get_inlined_webapp_bundle()
+        assert len(wire_gzip) < 35000, f"Gzipped bundle too large: {len(wire_gzip)} bytes"
         text = await resp.text()
         assert "<style>" in text
         assert "runOptimistic" in text
+        assert "ambient-stage" in text
+        assert "orbit-ring" in text
+        assert "heroCard" in text
+        assert "applyPalette" in text
+        assert "spawnSparkleBurst" in text
         assert '<link rel="stylesheet"' not in text
+        assert '<script src="/app/app.js' not in text
 
 
