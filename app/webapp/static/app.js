@@ -5,33 +5,45 @@
   const initData = tg ? tg.initData || "" : "";
   const tgUserId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "guest";
   const CACHE_KEY = `bot_notify_state_v3_${tgUserId}`;
-  const PALETTE_KEY = "bot_notify_palette_v1";
+  const PALETTE_KEY = "bot_notify_palette_v2";
 
-  const PALETTE_ORDER = ["aurora", "obsidian", "sunset", "porcelain"];
+  const PALETTE_ORDER = ["horology", "ivory", "platinum", "champagne"];
   const PALETTES = {
-    aurora: {
-      header: "#050810", bg: "#050810", light: false,
-      sparks: ["#22d3ee", "#34d399", "#f472b6", "#f8fafc"],
-      c1: [34, 211, 238], c2: [52, 211, 153], c3: [244, 114, 182],
-      edge: [224, 248, 255], ringBg: "rgba(148, 210, 235, 0.20)", isLight: false,
+    horology: {
+      header: "#060608", bg: "#060608", light: false,
+      sparks: ["#d4af37", "#f3dc96", "#ffffff", "#8f6d1b"],
+      gold: [212, 175, 55], goldLight: [247, 228, 168], goldDark: [122, 92, 22],
+      dial: [16, 16, 20], dialInner: [28, 26, 31], ivory: [251, 248, 240],
+      hand: [245, 241, 232], caseDark: [22, 21, 25],
+      c1: [212, 175, 55], c2: [243, 220, 150], c3: [255, 255, 255], edge: [255, 248, 226],
+      ringBg: "rgba(255, 248, 226, 0.16)", isLight: false,
     },
-    obsidian: {
-      header: "#000000", bg: "#000000", light: false,
-      sparks: ["#fbbf24", "#f59e0b", "#fb7185", "#fffbeb"],
-      c1: [251, 191, 36], c2: [245, 158, 11], c3: [251, 113, 133],
-      edge: [255, 246, 210], ringBg: "rgba(251, 191, 36, 0.20)", isLight: false,
+    ivory: {
+      header: "#f7f5f0", bg: "#f7f5f0", light: true,
+      sparks: ["#b88c22", "#d9b24c", "#18181b", "#ffffff"],
+      gold: [184, 140, 34], goldLight: [232, 198, 108], goldDark: [112, 82, 16],
+      dial: [252, 250, 245], dialInner: [238, 232, 218], ivory: [20, 20, 24],
+      hand: [22, 22, 26], caseDark: [226, 219, 205],
+      c1: [184, 140, 34], c2: [217, 178, 76], c3: [24, 24, 27], edge: [255, 255, 255],
+      ringBg: "rgba(17, 17, 20, 0.13)", isLight: true,
     },
-    sunset: {
-      header: "#0f0714", bg: "#0f0714", light: false,
-      sparks: ["#f472b6", "#fb923c", "#c084fc", "#fdf4ff"],
-      c1: [244, 114, 182], c2: [251, 146, 60], c3: [192, 132, 252],
-      edge: [255, 234, 252], ringBg: "rgba(244, 114, 182, 0.22)", isLight: false,
+    platinum: {
+      header: "#050507", bg: "#050507", light: false,
+      sparks: ["#ffffff", "#e5e7eb", "#d6b48c", "#71717a"],
+      gold: [214, 180, 140], goldLight: [248, 246, 242], goldDark: [120, 114, 108],
+      dial: [14, 14, 17], dialInner: [26, 26, 31], ivory: [255, 255, 255],
+      hand: [255, 255, 255], caseDark: [24, 24, 28],
+      c1: [229, 231, 235], c2: [214, 180, 140], c3: [255, 255, 255], edge: [255, 255, 255],
+      ringBg: "rgba(255, 255, 255, 0.15)", isLight: false,
     },
-    porcelain: {
-      header: "#eef4f9", bg: "#eef4f9", light: true,
-      sparks: ["#0284c7", "#059669", "#e11d48", "#fbbf24"],
-      c1: [2, 132, 199], c2: [16, 185, 129], c3: [225, 29, 72],
-      edge: [255, 255, 255], ringBg: "rgba(15, 23, 42, 0.14)", isLight: true,
+    champagne: {
+      header: "#0c0a08", bg: "#0c0a08", light: false,
+      sparks: ["#e0b94f", "#f7e4a8", "#ffffff", "#9c7219"],
+      gold: [224, 185, 79], goldLight: [252, 238, 190], goldDark: [130, 96, 20],
+      dial: [22, 17, 12], dialInner: [38, 29, 20], ivory: [255, 251, 240],
+      hand: [252, 245, 224], caseDark: [32, 25, 18],
+      c1: [224, 185, 79], c2: [247, 228, 168], c3: [255, 255, 255], edge: [255, 246, 214],
+      ringBg: "rgba(247, 228, 168, 0.16)", isLight: false,
     },
   };
 
@@ -93,9 +105,12 @@
       lblHours: "Інтервал у годинах:",
       saveNew: "Створити нагадування",
       saveEdit: "Зберегти зміни",
-      setPalette: "🎨 Стиль та 3D-тема",
-      palNames: { aurora: "Aurora", obsidian: "OLED Gold", sunset: "Velvet", porcelain: "Daylight" },
-      toastTheme: (name) => `🎨 Тема: ${name}`,
+      setPalette: "🎨 Стиль годинника",
+      palNames: { horology: "Noir & Gold", ivory: "Ivory & Gold", platinum: "Onyx & Silver", champagne: "24K Velvet" },
+      watchHint: "Прокрутіть або поверніть 3D ↻",
+      watchDisassemble: "⚙️ Розібрати",
+      watchAssemble: "⌚ Зібрати",
+      toastTheme: (name) => `✨ Стиль: ${name}`,
       setLang: "🌐 Мова інтерфейсу",
       setTz: "🌍 Часовий пояс",
       setTzCur: (d, c) => `Активний: ${d} • Зараз ${c}`,
@@ -177,9 +192,12 @@
       lblHours: "Интервал в часах:",
       saveNew: "Создать напоминание",
       saveEdit: "Сохранить изменения",
-      setPalette: "🎨 Стиль и 3D-тема",
-      palNames: { aurora: "Aurora", obsidian: "OLED Gold", sunset: "Velvet", porcelain: "Daylight" },
-      toastTheme: (name) => `🎨 Тема: ${name}`,
+      setPalette: "🎨 Стиль часов",
+      palNames: { horology: "Noir & Gold", ivory: "Ivory & Gold", platinum: "Onyx & Silver", champagne: "24K Velvet" },
+      watchHint: "Прокрутите или крутите 3D ↻",
+      watchDisassemble: "⚙️ Разобрать",
+      watchAssemble: "⌚ Собрать",
+      toastTheme: (name) => `✨ Стиль: ${name}`,
       setLang: "🌐 Язык интерфейса",
       setTz: "🌍 Часовой пояс",
       setTzCur: (d, c) => `Активный: ${d} • Сейчас ${c}`,
@@ -208,7 +226,7 @@
 
   // App State
   let appState = null;
-  let currentPalette = "aurora";
+  let currentPalette = "horology";
   let activeTab = "all";
   let selectedDateFilter = null;
   let searchQuery = "";
@@ -222,7 +240,7 @@
   let isPointerTilting = false;
   let previewTimer = null;
   let toastTimer = null;
-  let hero3d = null;
+  let watch3d = null;
   let bg3d = null;
   let fx3d = null;
 
@@ -253,15 +271,15 @@
       const saved = localStorage.getItem(PALETTE_KEY);
       if (saved && PALETTES[saved]) return saved;
     } catch (_) {}
-    if (tg && tg.colorScheme === "light") return "porcelain";
+    if (tg && tg.colorScheme === "light") return "ivory";
     if (!tg && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-      return "porcelain";
+      return "ivory";
     }
-    return "aurora";
+    return "horology";
   }
 
   function applyPalette(name, persist = true) {
-    const target = PALETTES[name] ? name : "aurora";
+    const target = PALETTES[name] ? name : "horology";
     const meta = PALETTES[target];
     currentPalette = target;
 
@@ -283,7 +301,7 @@
       card.classList.toggle("active", card.dataset.palette === target);
     });
 
-    if (hero3d) hero3d.setPalette(target);
+    if (watch3d) watch3d.setPalette(target);
     if (bg3d) bg3d.setPalette(target);
   }
 
@@ -482,8 +500,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
-    const mesh = buildOctahedron(1);
-    let pal = PALETTES[currentPalette] || PALETTES.aurora;
+    let pal = PALETTES[currentPalette] || PALETTES.horology;
     let dpr = 1;
     let w = 0, h = 0;
     let rafId = 0;
@@ -491,20 +508,20 @@
     let scrollTarget = 0;
     let scrollCur = 0;
 
-    const shapes = Array.from({ length: 16 }, (_, i) => ({
-      x: (Math.random() - 0.5) * 2.5,
-      y: (Math.random() - 0.5) * 2.9,
-      z: 0.6 + Math.random() * 2.4,
-      size: 0.08 + Math.random() * 0.14,
+    // Subtle floating gold horology micro-rings & ivory crystal specks
+    const items = Array.from({ length: 22 }, (_, i) => ({
+      x: (Math.random() - 0.5) * 2.4,
+      y: (Math.random() - 0.5) * 3.0,
+      z: 0.7 + Math.random() * 2.4,
+      size: i < 9 ? (0.055 + Math.random() * 0.065) : (0.012 + Math.random() * 0.016),
+      isRing: i < 9,
       rx: Math.random() * Math.PI * 2,
       ry: Math.random() * Math.PI * 2,
-      rz: Math.random() * Math.PI * 2,
-      vrx: (Math.random() - 0.5) * 0.38,
-      vry: (Math.random() - 0.5) * 0.45,
-      bobAmp: 0.06 + Math.random() * 0.10,
-      bobSpd: 0.35 + Math.random() * 0.55,
+      vrx: (Math.random() - 0.5) * 0.34,
+      vry: (Math.random() - 0.5) * 0.42,
+      bobAmp: 0.04 + Math.random() * 0.08,
+      bobSpd: 0.28 + Math.random() * 0.42,
       phase: Math.random() * Math.PI * 2,
-      kind: i % 3,
     }));
 
     function resize() {
@@ -518,65 +535,38 @@
 
     function drawFrame(timeSec) {
       ctx.clearRect(0, 0, w, h);
-      const fov = Math.min(w, h) * 0.92;
+      const fov = Math.min(w, h) * 0.9;
       const cx = w * 0.5;
       const cy = h * 0.46;
       scrollCur += (scrollTarget - scrollCur) * 0.08;
 
-      const sorted = shapes
-        .map((s) => ({
-          s,
-          yOff: s.y + Math.sin(timeSec * s.bobSpd + s.phase) * s.bobAmp - (scrollCur * 0.00075) / (s.z * 0.65),
-        }))
-        .sort((a, b) => b.s.z - a.s.z);
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const rawY = it.y + Math.sin(timeSec * it.bobSpd + it.phase) * it.bobAmp - (scrollCur * 0.00075) / (it.z * 0.7);
+        const y = ((rawY + 1.9) % 3.8 + 3.8) % 3.8 - 1.9;
+        const fade = Math.max(0.12, Math.min(0.58, 1.0 - it.z * 0.28));
 
-      for (let i = 0; i < sorted.length; i++) {
-        const { s, yOff } = sorted[i];
-        const wrappedY = ((yOff + 1.9) % 3.8 + 3.8) % 3.8 - 1.9;
-        const baseCol = s.kind === 0 ? pal.c1 : s.kind === 1 ? pal.c2 : pal.c3;
-        const depthFade = Math.max(0.14, Math.min(0.68, 1.05 - s.z * 0.28));
-
-        const tVerts = mesh.verts.map(([vx, vy, vz]) => {
-          const [rx, ry, rz] = rot3D(vx * s.size, vy * s.size, vz * s.size, s.rx, s.ry, s.rz);
-          return [s.x + rx, wrappedY + ry, s.z + rz];
-        });
-
-        const faces = mesh.faces
-          .map((f) => {
-            const v0 = tVerts[f[0]], v1 = tVerts[f[1]], v2 = tVerts[f[2]];
-            const e1 = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
-            const e2 = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
-            const nx = e1[1] * e2[2] - e1[2] * e2[1];
-            const ny = e1[2] * e2[0] - e1[0] * e2[2];
-            const nz = e1[0] * e2[1] - e1[1] * e2[0];
-            const nLen = Math.hypot(nx, ny, nz) || 1;
-            const light = Math.max(0, (-0.35 * nx - 0.65 * ny - 0.65 * nz) / nLen);
-            return {
-              p0: project3D(v0[0], v0[1], v0[2], cx, cy, fov, 1.9),
-              p1: project3D(v1[0], v1[1], v1[2], cx, cy, fov, 1.9),
-              p2: project3D(v2[0], v2[1], v2[2], cx, cy, fov, 1.9),
-              depth: (v0[2] + v1[2] + v2[2]) / 3,
-              light,
-              nz: nz / nLen,
-            };
-          })
-          .sort((a, b) => b.depth - a.depth);
-
-        for (let k = 0; k < faces.length; k++) {
-          const fc = faces[k];
-          if (fc.nz > 0.15) continue;
-          const fillAlpha = depthFade * (pal.isLight ? 0.14 : 0.16) * (0.45 + fc.light * 0.9);
-          const edgeAlpha = depthFade * (pal.isLight ? 0.24 : 0.28);
+        if (it.isRing) {
+          const segs = 18;
           ctx.beginPath();
-          ctx.moveTo(fc.p0.sx, fc.p0.sy);
-          ctx.lineTo(fc.p1.sx, fc.p1.sy);
-          ctx.lineTo(fc.p2.sx, fc.p2.sy);
-          ctx.closePath();
-          ctx.fillStyle = rgbStr(mixRgb(baseCol, pal.edge, fc.light * 0.35), fillAlpha);
-          ctx.fill();
-          ctx.strokeStyle = rgbStr(baseCol, edgeAlpha);
-          ctx.lineWidth = 0.8;
+          for (let s = 0; s <= segs; s++) {
+            const a = (Math.PI * 2 * s) / segs;
+            const [rx, ry, rz] = rot3D(Math.cos(a) * it.size, Math.sin(a) * it.size, 0, it.rx, it.ry, 0);
+            const pt = project3D(it.x + rx, y + ry, it.z + rz, cx, cy, fov, 1.9);
+            if (s === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          }
+          ctx.strokeStyle = rgbStr(pal.gold, fade * (pal.isLight ? 0.32 : 0.30));
+          ctx.lineWidth = 0.9;
           ctx.stroke();
+        } else {
+          const pt = project3D(it.x, y, it.z, cx, cy, fov, 1.9);
+          const rad = Math.max(1.1, it.size * pt.scale);
+          ctx.beginPath();
+          ctx.arc(pt.sx, pt.sy, rad, 0, Math.PI * 2);
+          const col = i % 2 === 0 ? pal.goldLight : pal.ivory;
+          ctx.fillStyle = rgbStr(col, fade * (pal.isLight ? 0.28 : 0.45));
+          ctx.fill();
         }
       }
     }
@@ -588,9 +578,9 @@
       }
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
-      for (let i = 0; i < shapes.length; i++) {
-        shapes[i].rx += shapes[i].vrx * dt;
-        shapes[i].ry += shapes[i].vry * dt;
+      for (let i = 0; i < items.length; i++) {
+        items[i].rx += items[i].vrx * dt;
+        items[i].ry += items[i].vry * dt;
       }
       drawFrame(ts / 1000);
       rafId = requestAnimationFrame(loop);
@@ -611,297 +601,508 @@
 
     return {
       setPalette(name) {
-        pal = PALETTES[name] || PALETTES.aurora;
+        pal = PALETTES[name] || PALETTES.horology;
         if (reducedMotion) drawFrame(0);
       },
     };
   }
 
-  function createHero3DEngine(canvas) {
+  // =========================================================================
+  // 7-Layer Real-Time 3D Mechanical Watch Assembly Engine (Scroll + Drag + Auto)
+  // =========================================================================
+  function createWatch3DEngine(canvas) {
     if (!canvas) return null;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
-    const ico = buildIcosahedron(0.84);
-    let pal = PALETTES[currentPalette] || PALETTES.aurora;
+    let pal = PALETTES[currentPalette] || PALETTES.horology;
+    let activeTz = "Europe/Kyiv";
     let progress = 0;
     let progressTarget = 0;
 
-    let rotX = 0.42;
-    let rotY = 0.25;
+    // Assembly / Explode state: 1.0 = exploded floating parts, 0.0 = locked inside watch case
+    let explodeCur = reducedMotion ? 0.0 : 1.0;
+    let entranceActive = !reducedMotion;
+    let entranceTimer = 0;
+    let manualExplode = false;
+    let scrollYCur = 0;
+
+    // 3D Camera Orbit
+    let rotX = reducedMotion ? 0.22 : 0.62;
+    let rotY = reducedMotion ? -0.18 : -0.48;
+    let dragOffX = 0;
+    let dragOffY = 0;
     let velX = 0;
-    let velY = 0.48;
+    let velY = 0;
     let dragging = false;
     let pointerId = null;
     let lastPx = 0, lastPy = 0;
     let downPx = 0, downPy = 0, downTime = 0;
 
     let pulseEnergy = 0;
-    let shockwaves = [];
+    let w = 320, h = 178, dpr = 1;
     let rafId = 0;
     let lastTs = 0;
-    let size = 118;
-    let dpr = 1;
+    let cachedClock = { h: 12, m: 0, s: 0, fetchedAt: 0 };
+
+    function getLiveTimeParts() {
+      const nowMs = Date.now();
+      if (nowMs - cachedClock.fetchedAt > 900) {
+        try {
+          const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: activeTz,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+          }).formatToParts(new Date(nowMs));
+          const map = {};
+          for (const pt of parts) map[pt.type] = Number(pt.value);
+          cachedClock = {
+            h: (map.hour || 0) % 24,
+            m: map.minute || 0,
+            s: map.second || 0,
+            fetchedAt: nowMs,
+          };
+        } catch (_) {
+          const d = new Date(nowMs);
+          cachedClock = { h: d.getHours(), m: d.getMinutes(), s: d.getSeconds(), fetchedAt: nowMs };
+        }
+      }
+      const subSec = (nowMs % 1000) / 1000;
+      return {
+        h: cachedClock.h,
+        m: cachedClock.m,
+        s: cachedClock.s + subSec,
+      };
+    }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      size = rect.width || 118;
+      w = Math.max(200, rect.width || 320);
+      h = Math.max(150, rect.height || 178);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(size * dpr));
-      canvas.height = Math.max(1, Math.round(size * dpr));
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function addRingSegments(drawList, cx, cy, fov, camDist, radius, segs, rRx, rRy, rRz, colorFn, widthBase) {
-      let prevPt = null;
-      for (let i = 0; i <= segs; i++) {
-        const ang = (Math.PI * 2 * i) / segs - Math.PI / 2;
-        const px = Math.cos(ang) * radius;
-        const py = Math.sin(ang) * radius;
-        const [rx, ry, rz] = rot3D(px, py, 0, rRx, rRy, rRz);
-        const pt = project3D(rx, ry, rz, cx, cy, fov, camDist);
-        if (prevPt) {
-          const zAvg = (prevPt.z + pt.z) * 0.5;
-          const style = colorFn((i - 0.5) / segs, zAvg);
-          if (style) {
-            drawList.push({
-              z: zAvg,
-              draw() {
-                ctx.beginPath();
-                ctx.moveTo(prevPt.sx, prevPt.sy);
-                ctx.lineTo(pt.sx, pt.sy);
-                ctx.strokeStyle = style.color;
-                ctx.lineWidth = Math.max(0.8, widthBase * ((prevPt.scale + pt.scale) * 0.5 / (fov / camDist)));
-                ctx.lineCap = "round";
-                if (style.glow) {
-                  ctx.shadowColor = style.glow;
-                  ctx.shadowBlur = style.blur || 6;
-                }
-                ctx.stroke();
-                ctx.shadowBlur = 0;
-              },
-            });
-          }
-        }
-        prevPt = pt;
+    function wp(x, y, z, cx, cy, fov, camDist) {
+      const [rx, ry, rz] = rot3D(x, y, z, rotX, rotY, 0);
+      return project3D(rx, ry, rz, cx, cy, fov, camDist);
+    }
+
+    function drawPoly(pts, fill, stroke = null, lw = 1) {
+      if (!pts.length) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+      ctx.closePath();
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.stroke();
       }
     }
 
-    function render(timeSec) {
-      ctx.clearRect(0, 0, size, size);
-      const cx = size * 0.5;
-      const cy = size * 0.5;
-      const fov = size * 1.48;
-      const camDist = 3.85;
+    function circlePts(ox, oy, oz, r, segs, cx, cy, fov, camDist) {
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (Math.PI * 2 * i) / segs;
+        pts.push(wp(ox + Math.cos(a) * r, oy + Math.sin(a) * r, oz, cx, cy, fov, camDist));
+      }
+      return pts;
+    }
 
-      // Soft ambient aura behind the 3D crystal
-      const auraCol = progress > 0.98 ? pal.c2 : pal.c1;
-      const auraR = size * (0.43 + pulseEnergy * 0.08);
-      const aura = ctx.createRadialGradient(cx, cy, size * 0.05, cx, cy, auraR);
-      aura.addColorStop(0, rgbStr(auraCol, pal.isLight ? 0.22 : 0.34 + pulseEnergy * 0.2));
-      aura.addColorStop(0.55, rgbStr(pal.c3, pal.isLight ? 0.08 : 0.10));
-      aura.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = aura;
+    function drawExtrudedDisc(ox, oy, oz, r, thick, segs, fillTop, fillSide, strokeTop, cx, cy, fov, camDist) {
+      const back = circlePts(ox, oy, oz - thick, r, segs, cx, cy, fov, camDist);
+      const front = circlePts(ox, oy, oz, r, segs, cx, cy, fov, camDist);
+      // Side rim wall
+      for (let i = 0; i < segs; i++) {
+        const n = (i + 1) % segs;
+        drawPoly([back[i], back[n], front[n], front[i]], fillSide, null, 0);
+      }
+      drawPoly(front, fillTop, strokeTop, 1.0);
+    }
+
+    function draw3DGear(gx, gy, gz, outerR, innerR, teeth, spinAng, metalLight, metalMid, metalDark, cx, cy, fov, camDist) {
+      const pts = [];
+      const steps = teeth * 4;
+      for (let i = 0; i < steps; i++) {
+        const phase = i % 4;
+        const a = spinAng + (Math.PI * 2 * i) / steps;
+        const r = (phase === 1 || phase === 2) ? outerR : innerR;
+        pts.push(wp(gx + Math.cos(a) * r, gy + Math.sin(a) * r, gz, cx, cy, fov, camDist));
+      }
+      // Subtle 3D thickness back shadow
+      const backPts = [];
+      for (let i = 0; i < steps; i++) {
+        const phase = i % 4;
+        const a = spinAng + (Math.PI * 2 * i) / steps;
+        const r = (phase === 1 || phase === 2) ? outerR : innerR;
+        backPts.push(wp(gx + Math.cos(a) * r, gy + Math.sin(a) * r, gz - 0.045, cx, cy, fov, camDist));
+      }
+      drawPoly(backPts, rgbStr(metalDark, 0.85), null, 0);
+
+      const center = wp(gx, gy, gz, cx, cy, fov, camDist);
+      const grad = ctx.createRadialGradient(
+        center.sx - outerR * 12, center.sy - outerR * 12, 1,
+        center.sx, center.sy, outerR * center.scale * 1.15
+      );
+      grad.addColorStop(0, rgbStr(metalLight, 0.98));
+      grad.addColorStop(0.55, rgbStr(metalMid, 0.95));
+      grad.addColorStop(1, rgbStr(metalDark, 0.95));
+      drawPoly(pts, grad, rgbStr(metalLight, 0.65), 0.7);
+
+      // Hollow cutout ring + 4 watchmaker spokes
+      const holePts = circlePts(gx, gy, gz + 0.004, innerR * 0.68, 20, cx, cy, fov, camDist);
+      drawPoly(holePts, rgbStr(pal.dial, 0.72), rgbStr(metalDark, 0.75), 0.65);
+
+      for (let s = 0; s < 4; s++) {
+        const a = spinAng + (Math.PI * s) / 2;
+        const p1 = wp(gx + Math.cos(a) * innerR * 0.22, gy + Math.sin(a) * innerR * 0.22, gz + 0.006, cx, cy, fov, camDist);
+        const p2 = wp(gx + Math.cos(a) * innerR * 0.70, gy + Math.sin(a) * innerR * 0.70, gz + 0.006, cx, cy, fov, camDist);
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.strokeStyle = rgbStr(metalLight, 0.92);
+        ctx.lineWidth = Math.max(1.5, innerR * 5.2);
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      // Center pinion + jewel bearing
+      const hubPts = circlePts(gx, gy, gz + 0.01, innerR * 0.25, 14, cx, cy, fov, camDist);
+      drawPoly(hubPts, rgbStr(metalLight, 1), rgbStr(metalDark, 0.8), 0.6);
+      const jewelPts = circlePts(gx, gy, gz + 0.014, innerR * 0.11, 10, cx, cy, fov, camDist);
+      drawPoly(jewelPts, rgbStr(pal.goldLight, 0.95), null, 0);
+    }
+
+    function drawHand(angle, length, tail, width, z, color, edgeColor, cx, cy, fov, camDist) {
+      const ca = Math.cos(angle), sa = Math.sin(angle);
+      const nx = -sa, ny = ca;
+      const tip = wp(ca * length, sa * length, z, cx, cy, fov, camDist);
+      const left = wp(nx * width, ny * width, z, cx, cy, fov, camDist);
+      const right = wp(-nx * width, -ny * width, z, cx, cy, fov, camDist);
+      const back = wp(-ca * tail, -sa * tail, z, cx, cy, fov, camDist);
+      drawPoly([back, left, tip, right], color, edgeColor, 0.7);
+    }
+
+    function render(timeSec) {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.5;
+      const cy = h * 0.50;
+      const fov = Math.min(w * 0.95, h * 1.92);
+      const camDist = 3.55;
+      const e = explodeCur;
+
+      // Ground studio contact shadow
+      const shCenter = wp(0, 0.12, -1.25 * e - 0.16, cx, cy, fov, camDist);
+      const shR = 1.02 * shCenter.scale;
+      const sg = ctx.createRadialGradient(shCenter.sx, shCenter.sy, shR * 0.1, shCenter.sx, shCenter.sy, shR * 1.25);
+      sg.addColorStop(0, pal.isLight ? "rgba(17,17,20,0.18)" : "rgba(0,0,0,0.68)");
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+      ctx.ellipse(shCenter.sx, shCenter.sy, shR * 1.2, shR * 0.85, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const drawList = [];
+      // Golden CAD axial alignment guide rails when exploded!
+      if (e > 0.06) {
+        ctx.save();
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = rgbStr(pal.gold, Math.min(0.45, e * 0.52));
+        ctx.lineWidth = 0.85;
+        const rails = [[0, 0], [0.95, 0], [-0.95, 0], [0, 0.95], [0, -0.95]];
+        for (const [rx, ry] of rails) {
+          const pA = wp(rx, ry, -1.22 * e, cx, cy, fov, camDist);
+          const pB = wp(rx, ry, 1.12 * e, cx, cy, fov, camDist);
+          ctx.beginPath();
+          ctx.moveTo(pA.sx, pA.sy);
+          ctx.lineTo(pB.sx, pB.sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
-      // 1. Transform 20-face crystal icosahedron
-      const breathe = 1 + Math.sin(timeSec * 2.1) * 0.03 + pulseEnergy * 0.12;
-      const tVerts = ico.verts.map(([x, y, z]) => {
-        const [rx, ry, rz] = rot3D(x * breathe, y * breathe, z * breathe, rotX, rotY, timeSec * 0.14);
-        return [rx, ry, rz];
-      });
-      const pVerts = tVerts.map(([x, y, z]) => project3D(x, y, z, cx, cy, fov, camDist));
+      // Dynamic Back-to-Front Z-Order of the 7 watch layers
+      const zCase = -1.22 * e;
+      const zG1 = -0.82 * e;
+      const zG2 = -0.60 * e;
+      const zG3 = -0.42 * e;
+      const zDial = -0.10 * e;
+      const zHands = 0.28 * e;
+      const zBezel = 0.68 * e;
+      const zCrystal = 1.12 * e;
 
-      // Light vectors (key top-left-front, rim bottom-right-back)
-      const lx = -0.45, ly = -0.62, lz = -0.64;
-      const hx = -0.25, hy = -0.35, hz = -0.90;
+      const t = getLiveTimeParts();
+      const secAng = ((t.s / 60) * Math.PI * 2) - Math.PI / 2;
+      const minAng = (((t.m + t.s / 60) / 60) * Math.PI * 2) - Math.PI / 2;
+      const hrAng = ((((t.h % 12) + t.m / 60) / 12) * Math.PI * 2) - Math.PI / 2;
 
-      for (let i = 0; i < ico.faces.length; i++) {
-        const [a, b, c] = ico.faces[i];
-        const v0 = tVerts[a], v1 = tVerts[b], v2 = tVerts[c];
-        const e1x = v1[0] - v0[0], e1y = v1[1] - v0[1], e1z = v1[2] - v0[2];
-        const e2x = v2[0] - v0[0], e2y = v2[1] - v0[1], e2z = v2[2] - v0[2];
-        let nx = e1y * e2z - e1z * e2y;
-        let ny = e1z * e2x - e1x * e2z;
-        let nz = e1x * e2y - e1y * e2x;
-        const nLen = Math.hypot(nx, ny, nz) || 1;
-        nx /= nLen; ny /= nLen; nz /= nLen;
-
-        const zAvg = (v0[2] + v1[2] + v2[2]) / 3;
-        const isFront = nz < 0;
-        const p0 = pVerts[a], p1 = pVerts[b], p2 = pVerts[c];
-
-        // Blinn-Phong diffuse + specular + rim
-        const diff = Math.max(0, nx * lx + ny * ly + nz * lz);
-        const spec = Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 14);
-        const rim = Math.pow(1 - Math.abs(nz), 2.2);
-        const baseColor = mixRgb(pal.c1, pal.c2, progress * 0.85);
-        const rimColor = mixRgb(pal.c3, baseColor, 0.35);
-
-        const shaded = mixRgb(
-          mixRgb(baseColor, rimColor, rim * 0.55),
-          pal.edge,
-          Math.min(1, spec * 0.92 + diff * 0.28 + pulseEnergy * 0.22)
-        );
-        const alpha = isFront
-          ? (pal.isLight ? 0.52 + diff * 0.32 : 0.44 + diff * 0.38 + spec * 0.16)
-          : (pal.isLight ? 0.12 : 0.15);
-
-        drawList.push({
-          z: zAvg,
+      const layers = [
+        // LAYER 1: Caseback & Sculpted Gold Lugs
+        {
+          z: wp(0, 0, zCase, cx, cy, fov, camDist).z,
           draw() {
-            ctx.beginPath();
-            ctx.moveTo(p0.sx, p0.sy);
-            ctx.lineTo(p1.sx, p1.sy);
-            ctx.lineTo(p2.sx, p2.sy);
-            ctx.closePath();
-            ctx.fillStyle = rgbStr(shaded, Math.min(0.95, alpha));
-            ctx.fill();
-            if (isFront) {
-              ctx.strokeStyle = rgbStr(pal.edge, pal.isLight ? 0.52 : 0.38 + spec * 0.45);
-              ctx.lineWidth = 0.85;
+            const lugSpread = 0.18 * e;
+            const lugW = 0.16;
+            const lugs = [
+              [[-0.46, -0.82 - lugSpread], [-0.30, -0.82 - lugSpread], [-0.28, -1.22 - lugSpread], [-0.44, -1.22 - lugSpread]],
+              [[0.30, -0.82 - lugSpread], [0.46, -0.82 - lugSpread], [0.44, -1.22 - lugSpread], [0.28, -1.22 - lugSpread]],
+              [[-0.44, 1.22 + lugSpread], [-0.28, 1.22 + lugSpread], [-0.30, 0.82 + lugSpread], [-0.46, 0.82 + lugSpread]],
+              [[0.28, 1.22 + lugSpread], [0.44, 1.22 + lugSpread], [0.46, 0.82 + lugSpread], [0.30, 0.82 + lugSpread]],
+            ];
+            for (const lg of lugs) {
+              const pts = lg.map(([lx, ly]) => wp(lx, ly, zCase - 0.02, cx, cy, fov, camDist));
+              drawPoly(pts, rgbStr(pal.gold, 0.92), rgbStr(pal.goldLight, 0.72), 0.75);
+              void lugW;
+            }
+            const cCenter = wp(0, 0, zCase, cx, cy, fov, camDist);
+            const cGrad = ctx.createRadialGradient(
+              cCenter.sx - 26, cCenter.sy - 26, 4,
+              cCenter.sx, cCenter.sy, cCenter.scale * 1.15
+            );
+            cGrad.addColorStop(0, rgbStr(pal.goldLight, 0.96));
+            cGrad.addColorStop(0.28, rgbStr(pal.gold, 0.95));
+            cGrad.addColorStop(0.75, rgbStr(pal.caseDark, 0.98));
+            cGrad.addColorStop(1, rgbStr(pal.goldDark, 0.98));
+            drawExtrudedDisc(
+              0, 0, zCase, 1.02, 0.11, 36,
+              cGrad, rgbStr(pal.goldDark, 0.95), rgbStr(pal.goldLight, 0.55),
+              cx, cy, fov, camDist
+            );
+          },
+        },
+        // LAYER 2A: Large Gold Mainspring Gear (flies in from left-top)
+        {
+          z: wp(-0.24 - 0.34 * e, -0.14 - 0.16 * e, zG1, cx, cy, fov, camDist).z,
+          draw() {
+            draw3DGear(
+              -0.24 - 0.34 * e, -0.14 - 0.16 * e, zG1,
+              0.44, 0.37, 16, timeSec * 0.55,
+              pal.goldLight, pal.gold, pal.goldDark,
+              cx, cy, fov, camDist
+            );
+          },
+        },
+        // LAYER 2B: Platinum/Ivory Escapement Gear (flies in from right-top)
+        {
+          z: wp(0.32 + 0.30 * e, -0.12 - 0.14 * e, zG2, cx, cy, fov, camDist).z,
+          draw() {
+            draw3DGear(
+              0.32 + 0.30 * e, -0.12 - 0.14 * e, zG2,
+              0.31, 0.25, 12, -timeSec * 0.92 + 0.2,
+              pal.ivory, pal.goldLight, pal.goldDark,
+              cx, cy, fov, camDist
+            );
+          },
+        },
+        // LAYER 2C: Tourbillon Gold Balance Wheel (visible through open-heart window even assembled!)
+        {
+          z: wp(0, 0.33 + 0.18 * e, zG3, cx, cy, fov, camDist).z,
+          draw() {
+            draw3DGear(
+              0, 0.33 + 0.18 * e, zG3,
+              0.27, 0.22, 14, timeSec * 2.1 + pulseEnergy * 2.5,
+              pal.goldLight, pal.gold, pal.goldDark,
+              cx, cy, fov, camDist
+            );
+          },
+        },
+        // LAYER 3: Open-Heart Sunburst Dial + 60 Ticks + 12 Raised Gold Batons
+        {
+          z: wp(0, 0, zDial, cx, cy, fov, camDist).z,
+          draw() {
+            const dCenter = wp(0, 0, zDial, cx, cy, fov, camDist);
+            const dg = ctx.createRadialGradient(
+              dCenter.sx - 18, dCenter.sy - 20, 4,
+              dCenter.sx, dCenter.sy, dCenter.scale * 0.95
+            );
+            dg.addColorStop(0, rgbStr(pal.dialInner, 0.96));
+            dg.addColorStop(1, rgbStr(pal.dial, 0.96));
+            const dialPts = circlePts(0, 0, zDial, 0.90, 40, cx, cy, fov, camDist);
+            drawPoly(dialPts, dg, rgbStr(pal.gold, 0.55), 0.9);
+
+            // Open-heart tourbillon aperture window at 6 o'clock (reveals spinning gold gear)
+            const ohPts = circlePts(0, 0.33, zDial + 0.008, 0.24, 24, cx, cy, fov, camDist);
+            drawPoly(ohPts, rgbStr(pal.caseDark, pal.isLight ? 0.22 : 0.72), rgbStr(pal.goldLight, 0.92), 1.35);
+            // Mini tourbillon gear peek inside window when assembled
+            if (e < 0.35) {
+              draw3DGear(
+                0, 0.33, zDial + 0.012,
+                0.20, 0.16, 12, timeSec * 2.2 + pulseEnergy * 2.5,
+                pal.goldLight, pal.gold, pal.goldDark,
+                cx, cy, fov, camDist
+              );
+            }
+
+            // 60 precision minute ticks
+            for (let m = 0; m < 60; m++) {
+              if (m % 5 === 0) continue;
+              const a = (Math.PI * 2 * m) / 60;
+              const p1 = wp(Math.cos(a) * 0.80, Math.sin(a) * 0.80, zDial + 0.012, cx, cy, fov, camDist);
+              const p2 = wp(Math.cos(a) * 0.85, Math.sin(a) * 0.85, zDial + 0.012, cx, cy, fov, camDist);
+              ctx.beginPath();
+              ctx.moveTo(p1.sx, p1.sy);
+              ctx.lineTo(p2.sx, p2.sy);
+              ctx.strokeStyle = rgbStr(pal.ivory, 0.36);
+              ctx.lineWidth = 0.75;
+              ctx.stroke();
+            }
+
+            // 12 Raised 3D Gold Hour Batons (fan out slightly on explode!)
+            const bSpread = 0.15 * e;
+            for (let hh = 0; hh < 12; hh++) {
+              const a = (Math.PI * 2 * hh) / 12 - Math.PI / 2;
+              const isCard = hh % 3 === 0;
+              const rIn = (isCard ? 0.66 : 0.71) + bSpread;
+              const rOut = 0.85 + bSpread;
+              const p1 = wp(Math.cos(a) * rIn, Math.sin(a) * rIn, zDial + 0.025 + 0.04 * e, cx, cy, fov, camDist);
+              const p2 = wp(Math.cos(a) * rOut, Math.sin(a) * rOut, zDial + 0.025 + 0.04 * e, cx, cy, fov, camDist);
+              ctx.beginPath();
+              ctx.moveTo(p1.sx, p1.sy);
+              ctx.lineTo(p2.sx, p2.sy);
+              ctx.strokeStyle = rgbStr(isCard ? pal.goldLight : pal.gold, 0.98);
+              ctx.lineWidth = isCard ? 2.8 : 1.7;
+              ctx.lineCap = "round";
               ctx.stroke();
             }
           },
-        });
-      }
-
-      // 2. Inner Glowing Energy Core Sphere at (0,0,0)
-      drawList.push({
-        z: 0,
-        draw() {
-          const coreR = size * (0.115 + progress * 0.03 + Math.sin(timeSec * 3.4) * 0.012 + pulseEnergy * 0.04);
-          const cg = ctx.createRadialGradient(cx - coreR * 0.28, cy - coreR * 0.28, coreR * 0.1, cx, cy, coreR);
-          cg.addColorStop(0, "rgba(255,255,255,0.95)");
-          cg.addColorStop(0.45, rgbStr(mixRgb(pal.c1, pal.c2, progress), 0.82));
-          cg.addColorStop(1, rgbStr(pal.c3, 0));
-          ctx.fillStyle = cg;
-          ctx.beginPath();
-          ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-          ctx.fill();
         },
-      });
-
-      // 3. Back/Front Z-sorted Gyroscopic Orbital Ring 1
-      addRingSegments(
-        drawList, cx, cy, fov, camDist,
-        1.14, 28,
-        1.12 + Math.sin(timeSec * 0.55) * 0.14, -0.35 + timeSec * 0.35, 0.22,
-        (_u, z) => ({
-          color: rgbStr(z < 0 ? pal.c1 : pal.c3, z < 0 ? 0.80 : 0.28),
-          glow: z < 0 ? rgbStr(pal.c1, 0.65) : null,
-          blur: 5,
-        }),
-        1.8
-      );
-
-      // 4. Back/Front Z-sorted Gyroscopic Orbital Ring 2
-      addRingSegments(
-        drawList, cx, cy, fov, camDist,
-        1.27, 28,
-        -0.96, 0.62 - timeSec * 0.28, -0.45,
-        (_u, z) => ({
-          color: rgbStr(z < 0 ? pal.c3 : pal.c2, z < 0 ? 0.68 : 0.22),
-          glow: z < 0 ? rgbStr(pal.c3, 0.55) : null,
-          blur: 4,
-        }),
-        1.35
-      );
-
-      // 5. Volumetric 3D Progress Halo (fills 0% -> 100%)
-      addRingSegments(
-        drawList, cx, cy, fov, camDist,
-        1.42, 36,
-        0.34 + rotX * 0.22, rotY * 0.24, 0,
-        (u, z) => {
-          const active = u <= progress;
-          if (!active) {
-            return { color: pal.ringBg, glow: null };
-          }
-          const col = mixRgb(pal.c1, pal.c2, u);
-          return {
-            color: rgbStr(col, z < 0 ? 0.98 : 0.72),
-            glow: rgbStr(col, 0.8),
-            blur: 8,
-          };
-        },
-        4.2
-      );
-
-      // Hot spark at progress ring tip when 0 < progress < 1
-      if (progress > 0.015 && progress < 0.995) {
-        const ang = Math.PI * 2 * progress - Math.PI / 2;
-        const [tx, ty, tz] = rot3D(
-          Math.cos(ang) * 1.42, Math.sin(ang) * 1.42, 0,
-          0.34 + rotX * 0.22, rotY * 0.24, 0
-        );
-        const tp = project3D(tx, ty, tz, cx, cy, fov, camDist);
-        drawList.push({
-          z: tz - 0.02,
+        // LAYER 4: Real-Time Timezone Dauphine Watch Hands
+        {
+          z: wp(0, 0, zHands, cx, cy, fov, camDist).z,
           draw() {
-            ctx.beginPath();
-            ctx.arc(tp.sx, tp.sy, 4.2, 0, Math.PI * 2);
-            ctx.fillStyle = "#ffffff";
-            ctx.shadowColor = rgbStr(pal.c2, 1);
-            ctx.shadowBlur = 12;
-            ctx.fill();
-            ctx.shadowBlur = 0;
+            // Hour hand (champagne gold)
+            drawHand(hrAng, 0.48, 0.10, 0.042, zHands, rgbStr(pal.gold, 0.98), rgbStr(pal.goldLight, 0.8), cx, cy, fov, camDist);
+            // Minute hand (ivory white)
+            drawHand(minAng, 0.70, 0.12, 0.032, zHands + 0.08 * e + 0.015, rgbStr(pal.hand, 0.98), rgbStr(pal.goldLight, 0.65), cx, cy, fov, camDist);
+            // Sweeping 24K seconds needle
+            drawHand(secAng, 0.79, 0.20, 0.012, zHands + 0.16 * e + 0.03, rgbStr(pal.goldLight, 1), null, cx, cy, fov, camDist);
+            // Center pinion cap
+            const pinPts = circlePts(0, 0, zHands + 0.18 * e + 0.038, 0.058, 16, cx, cy, fov, camDist);
+            drawPoly(pinPts, rgbStr(pal.goldLight, 1), rgbStr(pal.goldDark, 0.9), 0.8);
           },
-        });
-      }
+        },
+        // LAYER 5: Fluted 3D Gold Bezel + Sliding Winding Crown + Luminous Progress Arc
+        {
+          z: wp(0, 0, zBezel, cx, cy, fov, camDist).z,
+          draw() {
+            // Sliding 3D winding crown flying in at 3 o'clock!
+            const crownX = 1.07 + 0.68 * e;
+            const crPts = [
+              wp(crownX - 0.09, -0.11, zBezel - 0.05, cx, cy, fov, camDist),
+              wp(crownX + 0.10, -0.11, zBezel - 0.05, cx, cy, fov, camDist),
+              wp(crownX + 0.10, 0.11, zBezel - 0.05, cx, cy, fov, camDist),
+              wp(crownX - 0.09, 0.11, zBezel - 0.05, cx, cy, fov, camDist),
+            ];
+            drawPoly(crPts, rgbStr(pal.gold, 0.98), rgbStr(pal.goldLight, 0.9), 0.8);
+            for (let g = -0.07; g <= 0.071; g += 0.035) {
+              const g1 = wp(crownX - 0.08, g, zBezel - 0.04, cx, cy, fov, camDist);
+              const g2 = wp(crownX + 0.09, g, zBezel - 0.04, cx, cy, fov, camDist);
+              ctx.beginPath();
+              ctx.moveTo(g1.sx, g1.sy);
+              ctx.lineTo(g2.sx, g2.sy);
+              ctx.strokeStyle = rgbStr(pal.goldDark, 0.72);
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
 
-      // 6. 3 Orbiting 3D Glossy Satellite Spheres
-      const sats = [
-        { r: 1.14, a: timeSec * 1.35, rRx: 1.12 + Math.sin(timeSec * 0.55) * 0.14, rRy: -0.35 + timeSec * 0.35, rRz: 0.22, rad: 3.8, col: pal.c1 },
-        { r: 1.27, a: -timeSec * 1.05 + 2.1, rRx: -0.96, rRy: 0.62 - timeSec * 0.28, rRz: -0.45, rad: 3.1, col: pal.c3 },
-        { r: 1.04, a: timeSec * 0.85 + 4.2, rRx: 0.55, rRy: 1.1 + timeSec * 0.4, rRz: 0.65, rad: 2.9, col: pal.c2 },
+            // Outer fluted gold bezel ring
+            const segs = 48;
+            ctx.beginPath();
+            for (let i = 0; i <= segs; i++) {
+              const a = (Math.PI * 2 * i) / segs;
+              const p = wp(Math.cos(a) * 0.97, Math.sin(a) * 0.97, zBezel, cx, cy, fov, camDist);
+              if (i === 0) ctx.moveTo(p.sx, p.sy);
+              else ctx.lineTo(p.sx, p.sy);
+            }
+            ctx.strokeStyle = rgbStr(pal.gold, 0.92);
+            ctx.lineWidth = Math.max(4.5, 0.105 * fov / camDist);
+            ctx.stroke();
+
+            // Inner chamfered gold specular rim
+            ctx.beginPath();
+            for (let i = 0; i <= segs; i++) {
+              const a = (Math.PI * 2 * i) / segs;
+              const p = wp(Math.cos(a) * 0.91, Math.sin(a) * 0.91, zBezel + 0.015, cx, cy, fov, camDist);
+              if (i === 0) ctx.moveTo(p.sx, p.sy);
+              else ctx.lineTo(p.sx, p.sy);
+            }
+            ctx.strokeStyle = rgbStr(pal.goldLight, 0.85);
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+
+            // Subtle progress track around bezel
+            const progR = 1.10;
+            ctx.beginPath();
+            for (let i = 0; i <= 40; i++) {
+              const a = (Math.PI * 2 * i) / 40 - Math.PI / 2;
+              const p = wp(Math.cos(a) * progR, Math.sin(a) * progR, zBezel + 0.05, cx, cy, fov, camDist);
+              if (i === 0) ctx.moveTo(p.sx, p.sy);
+              else ctx.lineTo(p.sx, p.sy);
+            }
+            ctx.strokeStyle = pal.ringBg;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+
+            // Active luminous gold/ivory progress arc
+            if (progress > 0.01) {
+              const arcSegs = Math.max(2, Math.round(44 * progress));
+              ctx.beginPath();
+              for (let i = 0; i <= arcSegs; i++) {
+                const u = (i / arcSegs) * progress;
+                const a = Math.PI * 2 * u - Math.PI / 2;
+                const p = wp(Math.cos(a) * progR, Math.sin(a) * progR, zBezel + 0.055, cx, cy, fov, camDist);
+                if (i === 0) ctx.moveTo(p.sx, p.sy);
+                else ctx.lineTo(p.sx, p.sy);
+              }
+              ctx.strokeStyle = rgbStr(pal.goldLight, 0.98);
+              ctx.lineWidth = 3.2;
+              ctx.lineCap = "round";
+              ctx.shadowColor = rgbStr(pal.gold, 0.9);
+              ctx.shadowBlur = 9;
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+
+              // Diamond tip spark
+              const ta = Math.PI * 2 * progress - Math.PI / 2;
+              const tp = wp(Math.cos(ta) * progR, Math.sin(ta) * progR, zBezel + 0.06, cx, cy, fov, camDist);
+              ctx.beginPath();
+              ctx.arc(tp.sx, tp.sy, 3.6, 0, Math.PI * 2);
+              ctx.fillStyle = "#ffffff";
+              ctx.shadowColor = rgbStr(pal.goldLight, 1);
+              ctx.shadowBlur = 10;
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+          },
+        },
+        // LAYER 6: Domed Sapphire Crystal Lens + Diagonal Glare
+        {
+          z: wp(0, 0, zCrystal, cx, cy, fov, camDist).z,
+          draw() {
+            const gPts = circlePts(0, 0, zCrystal, 0.90, 36, cx, cy, fov, camDist);
+            const gc = wp(0, 0, zCrystal, cx, cy, fov, camDist);
+            const gg = ctx.createLinearGradient(gc.sx - 55, gc.sy - 55, gc.sx + 55, gc.sy + 55);
+            gg.addColorStop(0, "rgba(255,255,255,0.22)");
+            gg.addColorStop(0.32, "rgba(255,255,255,0.04)");
+            gg.addColorStop(0.55, "rgba(255,255,255,0.14)");
+            gg.addColorStop(1, "rgba(255,255,255,0.0)");
+            drawPoly(gPts, gg, rgbStr(pal.ivory, 0.28 + 0.25 * e), 0.95);
+          },
+        },
       ];
-      for (const st of sats) {
-        const [sx, sy, sz] = rot3D(Math.cos(st.a) * st.r, Math.sin(st.a) * st.r, 0, st.rRx, st.rRy, st.rRz);
-        const sp = project3D(sx, sy, sz, cx, cy, fov, camDist);
-        const rad = st.rad * (sp.scale / (fov / camDist));
-        drawList.push({
-          z: sz,
-          draw() {
-            const sg = ctx.createRadialGradient(sp.sx - rad * 0.3, sp.sy - rad * 0.35, rad * 0.1, sp.sx, sp.sy, rad);
-            sg.addColorStop(0, "#ffffff");
-            sg.addColorStop(0.5, rgbStr(st.col, 0.96));
-            sg.addColorStop(1, rgbStr(mixRgb(st.col, [0, 0, 0], 0.45), 0.9));
-            ctx.beginPath();
-            ctx.arc(sp.sx, sp.sy, rad, 0, Math.PI * 2);
-            ctx.fillStyle = sg;
-            ctx.shadowColor = rgbStr(st.col, 0.85);
-            ctx.shadowBlur = sz < 0 ? 9 : 4;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-          },
-        });
-      }
 
-      // Depth-sort back to front and paint!
-      drawList.sort((a, b) => b.z - a.z);
-      for (let i = 0; i < drawList.length; i++) {
-        drawList[i].draw();
-      }
-
-      // Expanding 3D Shockwave Rings
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const sw = shockwaves[i];
-        const alpha = Math.max(0, 1 - sw.t);
-        const r = size * (0.24 + sw.t * 0.48);
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, 0.56);
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.strokeStyle = rgbStr(sw.col, alpha * 0.9);
-        ctx.lineWidth = Math.max(0.8, 3.2 * (1 - sw.t));
-        ctx.stroke();
-        ctx.restore();
+      // Sort back-to-front by real 3D depth so orbiting behind the watch flips layers properly!
+      layers.sort((a, b) => b.z - a.z);
+      for (let i = 0; i < layers.length; i++) {
+        layers[i].draw();
       }
     }
 
@@ -913,22 +1114,39 @@
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
-      progress += (progressTarget - progress) * Math.min(1, dt * 6.5);
-      pulseEnergy *= Math.pow(0.08, dt);
+      progress += (progressTarget - progress) * Math.min(1, dt * 6);
+      pulseEnergy *= Math.pow(0.10, dt);
+
+      // Entrance auto-assembly (~0.25s pause exploded, then glide smoothly into locked watch!)
+      if (entranceActive) {
+        entranceTimer += dt;
+        if (entranceTimer > 1.85) {
+          entranceActive = false;
+        }
+      }
+
+      const scrollExplode = Math.max(0, Math.min(1, scrollYCur / 165));
+      const targetExplode = Math.max(
+        entranceActive && entranceTimer < 0.35 ? 1.0 : 0.0,
+        manualExplode ? 1.0 : 0.0,
+        scrollExplode
+      );
+      explodeCur += (targetExplode - explodeCur) * Math.min(1, dt * 5.2);
 
       if (!dragging) {
-        rotY += velY * dt;
-        rotX += velX * dt;
-        const baseVelY = 0.52 + pulseEnergy * 1.4;
-        velY += (baseVelY - velY) * Math.min(1, dt * 2.2);
-        velX *= Math.pow(0.22, dt);
-        rotX += (0.42 - rotX) * Math.min(1, dt * 0.9);
+        // Gentle inertia damping back toward scroll/assembly showcase camera angle
+        dragOffX += velX * dt;
+        dragOffY += velY * dt;
+        velX *= Math.pow(0.12, dt);
+        velY *= Math.pow(0.12, dt);
+        dragOffX *= Math.pow(0.28, dt);
+        dragOffY *= Math.pow(0.28, dt);
       }
 
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        shockwaves[i].t += dt * 1.85;
-        if (shockwaves[i].t >= 1) shockwaves.splice(i, 1);
-      }
+      const baseRotX = 0.14 + explodeCur * 0.56 + Math.sin(ts * 0.0007) * 0.04;
+      const baseRotY = -0.10 - explodeCur * 0.44 + Math.cos(ts * 0.00055) * 0.08;
+      rotX += (baseRotX + dragOffX - rotX) * Math.min(1, dt * 6.5);
+      rotY += (baseRotY + dragOffY - rotY) * Math.min(1, dt * 6.5);
 
       render(ts / 1000);
       rafId = requestAnimationFrame(loop);
@@ -940,24 +1158,42 @@
       rafId = requestAnimationFrame(loop);
     }
 
+    function updateExplodeBtnUI() {
+      const btn = $("watchExplodeBtn");
+      if (!btn) return;
+      const s = L();
+      btn.textContent = manualExplode ? s.watchAssemble : s.watchDisassemble;
+      btn.classList.toggle("active", manualExplode);
+    }
+
+    function toggleExplode() {
+      manualExplode = !manualExplode;
+      entranceActive = false;
+      updateExplodeBtnUI();
+      if (reducedMotion) {
+        explodeCur = manualExplode ? 1.0 : 0.0;
+        rotX = manualExplode ? 0.64 : 0.20;
+        rotY = manualExplode ? -0.48 : -0.14;
+        render(0);
+      }
+    }
+
     function pulse(strong = false) {
-      pulseEnergy = Math.min(1.4, pulseEnergy + (strong ? 1.15 : 0.65));
-      velY += strong ? 6.2 : 2.6;
-      shockwaves.push({ t: 0, col: strong ? pal.c2 : pal.c1 });
+      pulseEnergy = Math.min(1.5, pulseEnergy + (strong ? 1.2 : 0.7));
       if (reducedMotion) render(0);
     }
 
     function celebrate() {
       pulse(true);
-      shockwaves.push({ t: -0.14, col: pal.c3 });
       const rect = canvas.getBoundingClientRect();
-      if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 26);
+      if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
     }
 
-    // Finger & mouse drag-to-spin physics
+    // Drag-to-orbit 3D watch freely with finger or mouse
     canvas.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       dragging = true;
+      entranceActive = false;
       pointerId = e.pointerId;
       lastPx = downPx = e.clientX;
       lastPy = downPy = e.clientY;
@@ -974,11 +1210,15 @@
       const dy = e.clientY - lastPy;
       lastPx = e.clientX;
       lastPy = e.clientY;
-      rotY += dx * 0.018;
-      rotX += dy * 0.018;
-      velY = dx * 0.55;
-      velX = dy * 0.55;
-      if (reducedMotion) render(0);
+      dragOffY = Math.max(-1.45, Math.min(1.45, dragOffY + dx * 0.012));
+      dragOffX = Math.max(-0.85, Math.min(0.85, dragOffX + dy * 0.010));
+      velY = dx * 0.22;
+      velX = dy * 0.18;
+      if (reducedMotion) {
+        rotX = 0.22 + dragOffX;
+        rotY = -0.18 + dragOffY;
+        render(0);
+      }
     });
 
     function endDrag(e) {
@@ -986,21 +1226,26 @@
       dragging = false;
       pointerId = null;
       const dist = Math.hypot(e.clientX - downPx, e.clientY - downPy);
-      if (performance.now() - downTime < 230 && dist < 9) {
+      if (performance.now() - downTime < 240 && dist < 10) {
         haptic("medium");
+        toggleExplode();
         pulse(false);
-        const rect = canvas.getBoundingClientRect();
-        if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
       }
     }
 
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
 
-    resize();
-    render(0);
+    window.addEventListener("scroll", () => {
+      scrollYCur = window.scrollY || 0;
+      if (scrollYCur > 12) entranceActive = false;
+    }, { passive: true });
     window.addEventListener("resize", () => { resize(); if (reducedMotion) render(0); }, { passive: true });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+
+    resize();
+    render(0);
+    updateExplodeBtnUI();
     start();
 
     return {
@@ -1012,9 +1257,17 @@
         }
       },
       setPalette(name) {
-        pal = PALETTES[name] || PALETTES.aurora;
+        pal = PALETTES[name] || PALETTES.horology;
         if (reducedMotion) render(0);
       },
+      setTimezone(tz) {
+        if (tz && tz !== activeTz) {
+          activeTz = tz;
+          cachedClock.fetchedAt = 0;
+        }
+      },
+      syncLabels: updateExplodeBtnUI,
+      toggleExplode,
       pulse,
       celebrate,
     };
@@ -1055,7 +1308,7 @@
       setHeroTilt(0, 0, 28, 18);
     };
 
-    const isHeroCanvas = (target) => target && (target.id === "hero3dCanvas" || (target.closest && target.closest(".hero-3d-viewport")));
+    const isHeroCanvas = (target) => target && (target.id === "watch3dCanvas" || (target.closest && target.closest(".watch-stage")));
 
     card.addEventListener("pointermove", (e) => {
       if (isHeroCanvas(e.target)) return;
@@ -1252,13 +1505,16 @@
     const totalToday = st.today_total_count;
     const doneToday = st.completed_today_count;
     const pct = totalToday === 0 ? 0 : Math.min(100, Math.round((doneToday / totalToday) * 100));
-    const arcEl = $("progressArc");
-    if (arcEl) {
-      const circumference = 194.78;
-      arcEl.style.strokeDashoffset = String(circumference - (pct / 100) * circumference);
-    }
     $("ringPercent").textContent = `${pct}%`;
-    if (hero3d) hero3d.setProgress(pct / 100);
+    const fillEl = $("heroProgressFill");
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    const watchHintEl = $("watchHint");
+    if (watchHintEl) watchHintEl.textContent = s.watchHint;
+    if (watch3d) {
+      watch3d.setTimezone(cfg.timezone || "Europe/Kyiv");
+      watch3d.setProgress(pct / 100);
+      watch3d.syncLabels();
+    }
 
     const heroCard = $("heroCard");
     if (heroCard) {
@@ -1537,7 +1793,7 @@
 
         if (completing) {
           spawnSparkleBurst(cx, cy, 14);
-          if (hero3d) hero3d.pulse(false);
+          if (watch3d) watch3d.pulse(false);
         }
 
         const wasRemainingOne = appState.stats.today_remaining_count === 1 && r.is_today && completing;
@@ -1545,7 +1801,7 @@
 
         if (wasRemainingOne) {
           setTimeout(() => {
-            if (hero3d) hero3d.celebrate();
+            if (watch3d) watch3d.celebrate();
           }, 120);
         }
 
@@ -1717,10 +1973,10 @@
     const clk = appState.clock;
 
     $("setPaletteHeading").textContent = s.setPalette;
-    $("palNameAurora").textContent = s.palNames.aurora;
-    $("palNameObsidian").textContent = s.palNames.obsidian;
-    $("palNameSunset").textContent = s.palNames.sunset;
-    $("palNamePorcelain").textContent = s.palNames.porcelain;
+    $("palNameHorology").textContent = s.palNames.horology;
+    $("palNameIvory").textContent = s.palNames.ivory;
+    $("palNamePlatinum").textContent = s.palNames.platinum;
+    $("palNameChampagne").textContent = s.palNames.champagne;
     document.querySelectorAll("#paletteGrid .palette-card").forEach((card) => {
       card.classList.toggle("active", card.dataset.palette === currentPalette);
     });
@@ -1878,6 +2134,15 @@
     $("navSettingsBtn").addEventListener("click", () => switchMainView("settings"));
     $("tzPillBtn").addEventListener("click", () => switchMainView("settings"));
     $("openCreateBtn").addEventListener("click", () => openEditor(null));
+
+    const explodeBtn = $("watchExplodeBtn");
+    if (explodeBtn) {
+      explodeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        haptic("medium");
+        if (watch3d) watch3d.toggleExplode();
+      });
+    }
 
     // Quick Palette Cycle Pill
     $("themeCycleBtn").addEventListener("click", (e) => {
@@ -2181,7 +2446,7 @@
   async function init() {
     fx3d = createFx3DEngine($("fx3dCanvas"));
     bg3d = createBg3DEngine($("bg3dCanvas"));
-    hero3d = createHero3DEngine($("hero3dCanvas"));
+    watch3d = createWatch3DEngine($("watch3dCanvas"));
 
     applyTelegramTheme();
     bindEvents();
@@ -2198,7 +2463,10 @@
       $("splash").classList.add("hidden");
       $("appShell").classList.remove("hidden");
       renderAll();
-      if (hero3d) hero3d.setPalette(currentPalette);
+      if (watch3d) {
+        watch3d.setPalette(currentPalette);
+        requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+      }
     }
 
     try {
@@ -2209,8 +2477,7 @@
         $("splash").classList.add("hidden");
         $("appShell").classList.remove("hidden");
         renderAll();
-        if (hero3d) {
-          // Ensure canvas re-measures once appShell becomes visible
+        if (watch3d) {
           requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
         }
       }

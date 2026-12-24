@@ -310,9 +310,11 @@ async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
         assert "runOptimistic" in text
         assert "ambient-stage" in text
         assert "bg3dCanvas" in text
-        assert "hero3dCanvas" in text
+        assert "watch3dCanvas" in text
         assert "fx3dCanvas" in text
-        assert "createHero3DEngine" in text
+        assert "createWatch3DEngine" in text
+        assert "watchExplodeBtn" in text
+        assert "horology" in text
         assert "heroCard" in text
         assert "hero-plate" in text
         assert "heroFloat3d" in text

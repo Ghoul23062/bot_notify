@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="uk" data-palette="aurora" data-theme="dark">
+<html lang="uk" data-palette="horology" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="color-scheme" content="dark light" />
   <title>bot_notify — Smart Reminders</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/styles.css?v=5" />
+  <link rel="stylesheet" href="/app/styles.css?v=6" />
 </head>
 <body>
   <!-- Ambient 3D Background Stage -->
@@ -65,14 +65,25 @@
           <div class="hero-plate" aria-hidden="true">
             <div class="hero-glare"></div>
           </div>
-          <div class="hero-3d-viewport">
-            <canvas id="hero3dCanvas" class="hero-3d-canvas" width="240" height="240" aria-label="Interactive 3D progress core"></canvas>
-            <div class="hero-pct-badge"><span id="ringPercent">0%</span></div>
-            <span class="hero-3d-hint" aria-hidden="true">↻ 3D</span>
+          <div class="watch-stage">
+            <canvas id="watch3dCanvas" class="watch-3d-canvas" width="640" height="352" aria-label="Interactive 3D Mechanical Watch"></canvas>
+            <div class="watch-hud-top">
+              <span class="watch-brand">CHRONO • 3D</span>
+              <button type="button" id="watchExplodeBtn" class="watch-explode-btn" aria-label="Toggle 3D assembly">⚙️ 3D</button>
+            </div>
+            <div class="watch-hud-bottom">
+              <span class="watch-scroll-hint" id="watchHint">Прокрутіть або поверніть 3D ↻</span>
+              <div class="hero-pct-badge"><span id="ringPercent">0%</span></div>
+            </div>
           </div>
           <div class="hero-stats">
-            <h2 id="heroHeadline">План на сьогодні</h2>
-            <p id="heroSubtitle" class="hero-sub">Усі задачі під контролем</p>
+            <div class="hero-title-row">
+              <h2 id="heroHeadline">План на сьогодні</h2>
+              <p id="heroSubtitle" class="hero-sub">Усі задачі під контролем</p>
+            </div>
+            <div class="hero-progress-track" aria-hidden="true">
+              <div id="heroProgressFill" class="hero-progress-fill"></div>
+            </div>
             <div class="hero-kpis">
               <div class="kpi-chip">
                 <span class="kpi-num" id="kpiToday">0</span>
@@ -152,21 +163,21 @@
       <div class="settings-group">
         <h3 class="settings-heading" id="setPaletteHeading">🎨 Стиль оформлення</h3>
         <div id="paletteGrid" class="palette-grid">
-          <button type="button" class="palette-card" data-palette="aurora">
-            <span class="pal-orb pal-aurora"></span>
-            <span class="pal-name" id="palNameAurora">Aurora</span>
+          <button type="button" class="palette-card" data-palette="horology">
+            <span class="pal-orb pal-horology"></span>
+            <span class="pal-name" id="palNameHorology">Noir &amp; Gold</span>
           </button>
-          <button type="button" class="palette-card" data-palette="obsidian">
-            <span class="pal-orb pal-obsidian"></span>
-            <span class="pal-name" id="palNameObsidian">OLED Gold</span>
+          <button type="button" class="palette-card" data-palette="ivory">
+            <span class="pal-orb pal-ivory"></span>
+            <span class="pal-name" id="palNameIvory">Ivory &amp; Gold</span>
           </button>
-          <button type="button" class="palette-card" data-palette="sunset">
-            <span class="pal-orb pal-sunset"></span>
-            <span class="pal-name" id="palNameSunset">Velvet</span>
+          <button type="button" class="palette-card" data-palette="platinum">
+            <span class="pal-orb pal-platinum"></span>
+            <span class="pal-name" id="palNamePlatinum">Onyx &amp; Silver</span>
           </button>
-          <button type="button" class="palette-card" data-palette="porcelain">
-            <span class="pal-orb pal-porcelain"></span>
-            <span class="pal-name" id="palNamePorcelain">Daylight</span>
+          <button type="button" class="palette-card" data-palette="champagne">
+            <span class="pal-orb pal-champagne"></span>
+            <span class="pal-name" id="palNameChampagne">24K Velvet</span>
           </button>
         </div>
       </div>
@@ -356,6 +367,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=5"></script>
+  <script src="/app/app.js?v=6"></script>
 </body>
 </html>
