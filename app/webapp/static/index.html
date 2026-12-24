@@ -6,15 +6,12 @@
   <meta name="color-scheme" content="dark light" />
   <title>bot_notify — Smart Reminders</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/styles.css?v=6" />
+  <link rel="stylesheet" href="/app/styles.css?v=7" />
 </head>
 <body>
-  <!-- Ambient 3D Background Stage -->
+  <!-- Studio Luxury Backdrop -->
   <div class="ambient-stage" aria-hidden="true">
-    <div class="ambient-orb orb-1"></div>
-    <div class="ambient-orb orb-2"></div>
-    <div class="ambient-orb orb-3"></div>
-    <div class="spatial-grid"></div>
+    <div class="studio-glow"></div>
     <canvas id="bg3dCanvas" class="bg-3d-canvas"></canvas>
   </div>
 
@@ -66,10 +63,10 @@
             <div class="hero-glare"></div>
           </div>
           <div class="watch-stage">
-            <canvas id="watch3dCanvas" class="watch-3d-canvas" width="640" height="352" aria-label="Interactive 3D Mechanical Watch"></canvas>
+            <canvas id="watch3dCanvas" class="watch-3d-canvas" width="700" height="464" aria-label="Interactive 3D Mechanical Watch"></canvas>
             <div class="watch-hud-top">
-              <span class="watch-brand">CHRONO • 3D</span>
-              <button type="button" id="watchExplodeBtn" class="watch-explode-btn" aria-label="Toggle 3D assembly">⚙️ 3D</button>
+              <span class="watch-brand">CHRONO</span>
+              <button type="button" id="watchExplodeBtn" class="watch-explode-btn" aria-label="Toggle 3D assembly">3D</button>
             </div>
             <div class="watch-hud-bottom">
               <span class="watch-scroll-hint" id="watchHint">Прокрутіть або поверніть 3D ↻</span>
@@ -367,6 +364,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=6"></script>
+  <script src="/app/app.js?v=7"></script>
 </body>
 </html>

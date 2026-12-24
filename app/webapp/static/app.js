@@ -504,24 +504,18 @@
     let dpr = 1;
     let w = 0, h = 0;
     let rafId = 0;
-    let lastTs = 0;
     let scrollTarget = 0;
     let scrollCur = 0;
 
-    // Subtle floating gold horology micro-rings & ivory crystal specks
-    const items = Array.from({ length: 22 }, (_, i) => ({
-      x: (Math.random() - 0.5) * 2.4,
-      y: (Math.random() - 0.5) * 3.0,
-      z: 0.7 + Math.random() * 2.4,
-      size: i < 9 ? (0.055 + Math.random() * 0.065) : (0.012 + Math.random() * 0.016),
-      isRing: i < 9,
-      rx: Math.random() * Math.PI * 2,
-      ry: Math.random() * Math.PI * 2,
-      vrx: (Math.random() - 0.5) * 0.34,
-      vry: (Math.random() - 0.5) * 0.42,
-      bobAmp: 0.04 + Math.random() * 0.08,
-      bobSpd: 0.28 + Math.random() * 0.42,
-      phase: Math.random() * Math.PI * 2,
+    // Ultra-subtle studio gold & pearl dust motes (calm, refined, zero clutter)
+    const motes = Array.from({ length: 14 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      depth: 0.4 + Math.random() * 0.9,
+      r: 0.9 + Math.random() * 1.4,
+      speed: 0.008 + Math.random() * 0.012,
+      drift: Math.random() * Math.PI * 2,
+      isGold: i % 3 !== 0,
     }));
 
     function resize() {
@@ -535,39 +529,20 @@
 
     function drawFrame(timeSec) {
       ctx.clearRect(0, 0, w, h);
-      const fov = Math.min(w, h) * 0.9;
-      const cx = w * 0.5;
-      const cy = h * 0.46;
-      scrollCur += (scrollTarget - scrollCur) * 0.08;
+      scrollCur += (scrollTarget - scrollCur) * 0.07;
 
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        const rawY = it.y + Math.sin(timeSec * it.bobSpd + it.phase) * it.bobAmp - (scrollCur * 0.00075) / (it.z * 0.7);
-        const y = ((rawY + 1.9) % 3.8 + 3.8) % 3.8 - 1.9;
-        const fade = Math.max(0.12, Math.min(0.58, 1.0 - it.z * 0.28));
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        const px = (m.x + Math.sin(timeSec * m.speed * 4 + m.drift) * 0.025) * w;
+        const py = (((m.y - timeSec * m.speed * 0.25 - (scrollCur * 0.00028 * m.depth)) % 1) + 1) % 1 * h;
+        const twinkle = 0.55 + 0.45 * Math.sin(timeSec * 0.8 + m.drift * 2);
+        const alpha = (pal.isLight ? 0.16 : 0.24) * twinkle * Math.min(1, m.depth);
+        const col = m.isGold ? pal.goldLight : pal.ivory;
 
-        if (it.isRing) {
-          const segs = 18;
-          ctx.beginPath();
-          for (let s = 0; s <= segs; s++) {
-            const a = (Math.PI * 2 * s) / segs;
-            const [rx, ry, rz] = rot3D(Math.cos(a) * it.size, Math.sin(a) * it.size, 0, it.rx, it.ry, 0);
-            const pt = project3D(it.x + rx, y + ry, it.z + rz, cx, cy, fov, 1.9);
-            if (s === 0) ctx.moveTo(pt.sx, pt.sy);
-            else ctx.lineTo(pt.sx, pt.sy);
-          }
-          ctx.strokeStyle = rgbStr(pal.gold, fade * (pal.isLight ? 0.32 : 0.30));
-          ctx.lineWidth = 0.9;
-          ctx.stroke();
-        } else {
-          const pt = project3D(it.x, y, it.z, cx, cy, fov, 1.9);
-          const rad = Math.max(1.1, it.size * pt.scale);
-          ctx.beginPath();
-          ctx.arc(pt.sx, pt.sy, rad, 0, Math.PI * 2);
-          const col = i % 2 === 0 ? pal.goldLight : pal.ivory;
-          ctx.fillStyle = rgbStr(col, fade * (pal.isLight ? 0.28 : 0.45));
-          ctx.fill();
-        }
+        ctx.beginPath();
+        ctx.arc(px, py, m.r * m.depth, 0, Math.PI * 2);
+        ctx.fillStyle = rgbStr(col, alpha);
+        ctx.fill();
       }
     }
 
@@ -576,19 +551,12 @@
         rafId = 0;
         return;
       }
-      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
-      lastTs = ts;
-      for (let i = 0; i < items.length; i++) {
-        items[i].rx += items[i].vrx * dt;
-        items[i].ry += items[i].vry * dt;
-      }
       drawFrame(ts / 1000);
       rafId = requestAnimationFrame(loop);
     }
 
     function start() {
       if (reducedMotion || rafId) return;
-      lastTs = performance.now();
       rafId = requestAnimationFrame(loop);
     }
 
@@ -608,7 +576,7 @@
   }
 
   // =========================================================================
-  // 7-Layer Real-Time 3D Mechanical Watch Assembly Engine (Scroll + Drag + Auto)
+  // Photorealistic 8-Layer Studio-Shaded Swiss 3D Watch Assembly Engine
   // =========================================================================
   function createWatch3DEngine(canvas) {
     if (!canvas) return null;
@@ -620,16 +588,16 @@
     let progress = 0;
     let progressTarget = 0;
 
-    // Assembly / Explode state: 1.0 = exploded floating parts, 0.0 = locked inside watch case
+    // Assembly state: 1.0 = exploded isometric showcase, 0.0 = locked timepiece
     let explodeCur = reducedMotion ? 0.0 : 1.0;
     let entranceActive = !reducedMotion;
     let entranceTimer = 0;
     let manualExplode = false;
     let scrollYCur = 0;
 
-    // 3D Camera Orbit
-    let rotX = reducedMotion ? 0.22 : 0.62;
-    let rotY = reducedMotion ? -0.18 : -0.48;
+    // Camera Orbit (rotX = vertical tilt, rotY = horizontal yaw)
+    let rotX = reducedMotion ? 0.16 : 0.62;
+    let rotY = reducedMotion ? -0.10 : -0.38;
     let dragOffX = 0;
     let dragOffY = 0;
     let velX = 0;
@@ -640,7 +608,7 @@
     let downPx = 0, downPy = 0, downTime = 0;
 
     let pulseEnergy = 0;
-    let w = 320, h = 178, dpr = 1;
+    let w = 340, h = 232, dpr = 1;
     let rafId = 0;
     let lastTs = 0;
     let cachedClock = { h: 12, m: 0, s: 0, fetchedAt: 0 };
@@ -658,29 +626,41 @@
           }).formatToParts(new Date(nowMs));
           const map = {};
           for (const pt of parts) map[pt.type] = Number(pt.value);
-          cachedClock = {
-            h: (map.hour || 0) % 24,
-            m: map.minute || 0,
-            s: map.second || 0,
-            fetchedAt: nowMs,
-          };
+          cachedClock = { h: (map.hour || 0) % 24, m: map.minute || 0, s: map.second || 0, fetchedAt: nowMs };
         } catch (_) {
           const d = new Date(nowMs);
           cachedClock = { h: d.getHours(), m: d.getMinutes(), s: d.getSeconds(), fetchedAt: nowMs };
         }
       }
-      const subSec = (nowMs % 1000) / 1000;
-      return {
-        h: cachedClock.h,
-        m: cachedClock.m,
-        s: cachedClock.s + subSec,
-      };
+      return { h: cachedClock.h, m: cachedClock.m, s: cachedClock.s + (nowMs % 1000) / 1000 };
+    }
+
+    // Safe anisotropic metallic conic gradient with linear fallback
+    function makeMetallicConic(angle, x, y, lightC, midC, darkC, alpha = 1) {
+      if (typeof ctx.createConicGradient === "function") {
+        const g = ctx.createConicGradient(angle, x, y);
+        g.addColorStop(0.00, rgbStr(lightC, alpha));
+        g.addColorStop(0.14, rgbStr(midC, alpha));
+        g.addColorStop(0.28, rgbStr(darkC, alpha));
+        g.addColorStop(0.46, rgbStr(lightC, alpha));
+        g.addColorStop(0.62, rgbStr(midC, alpha));
+        g.addColorStop(0.78, rgbStr(darkC, alpha));
+        g.addColorStop(0.92, rgbStr(midC, alpha));
+        g.addColorStop(1.00, rgbStr(lightC, alpha));
+        return g;
+      }
+      const g = ctx.createLinearGradient(x - 100, y - 100, x + 100, y + 100);
+      g.addColorStop(0.0, rgbStr(lightC, alpha));
+      g.addColorStop(0.45, rgbStr(midC, alpha));
+      g.addColorStop(0.75, rgbStr(darkC, alpha));
+      g.addColorStop(1.0, rgbStr(lightC, alpha));
+      return g;
     }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      w = Math.max(200, rect.width || 320);
-      h = Math.max(150, rect.height || 178);
+      w = Math.max(240, rect.width || 340);
+      h = Math.max(190, rect.height || 232);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -692,149 +672,275 @@
       return project3D(rx, ry, rz, cx, cy, fov, camDist);
     }
 
-    function drawPoly(pts, fill, stroke = null, lw = 1) {
-      if (!pts.length) return;
+    // Smooth vector 3D plane projection (razor-sharp Retina circles, teeth, numerals)
+    function withLayer3D(zOffset, unitR, cx, cy, fov, camDist, drawFn, ox = 0, oy = 0) {
+      const center = wp(ox, oy, zOffset, cx, cy, fov, camDist);
+      const scaleX = Math.max(0.18, Math.abs(Math.cos(rotY)));
+      const scaleY = Math.max(0.28, Math.abs(Math.cos(rotX)));
+      const roll = Math.sin(rotY) * Math.sin(rotX) * 0.42;
+      const pxScale = (center.scale * unitR) / 100;
+
+      ctx.save();
+      ctx.translate(center.sx, center.sy);
+      ctx.rotate(roll);
+      ctx.scale(pxScale * scaleX, pxScale * scaleY);
+      drawFn(center.z, scaleX, scaleY);
+      ctx.restore();
+    }
+
+    // Precision ruby jewel bearing with crisp specular pinpoint
+    function drawRuby(x, y, r) {
+      const rg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.08, x, y, r);
+      rg.addColorStop(0, "#ff8da8");
+      rg.addColorStop(0.45, "#c81d4e");
+      rg.addColorStop(1, "#5c0620");
       ctx.beginPath();
-      ctx.moveTo(pts[0].sx, pts[0].sy);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = rg;
+      ctx.fill();
+      ctx.strokeStyle = rgbStr(pal.goldLight, 0.9);
+      ctx.lineWidth = Math.max(0.7, r * 0.28);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x - r * 0.28, y - r * 0.28, r * 0.26, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fill();
+    }
+
+    // High-precision spoked mechanical watch gear in vector 100-unit space
+    function drawPrecisionGear(gx, gy, outerR, teeth, spinAng, metalLight, metalMid, metalDark, hasRuby = true, spokes = 5) {
+      const rootR = outerR * 0.86;
+      const tipHalf = (Math.PI / teeth) * 0.42;
+      const baseHalf = (Math.PI / teeth) * 0.58;
+
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(spinAng);
+
+      // Subtle depth bevel shadow beneath wheel
+      ctx.save();
+      ctx.translate(0, 3.2);
+      ctx.beginPath();
+      for (let i = 0; i < teeth; i++) {
+        const a = (Math.PI * 2 * i) / teeth;
+        const p0 = [Math.cos(a - baseHalf) * rootR, Math.sin(a - baseHalf) * rootR];
+        const p1 = [Math.cos(a - tipHalf) * outerR, Math.sin(a - tipHalf) * outerR];
+        const p2 = [Math.cos(a + tipHalf) * outerR, Math.sin(a + tipHalf) * outerR];
+        const p3 = [Math.cos(a + baseHalf) * rootR, Math.sin(a + baseHalf) * rootR];
+        if (i === 0) ctx.moveTo(p0[0], p0[1]);
+        else ctx.lineTo(p0[0], p0[1]);
+        ctx.lineTo(p1[0], p1[1]);
+        ctx.lineTo(p2[0], p2[1]);
+        ctx.lineTo(p3[0], p3[1]);
+      }
       ctx.closePath();
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-      }
-    }
+      ctx.fillStyle = rgbStr(metalDark, 0.78);
+      ctx.fill();
+      ctx.restore();
 
-    function circlePts(ox, oy, oz, r, segs, cx, cy, fov, camDist) {
-      const pts = [];
-      for (let i = 0; i < segs; i++) {
-        const a = (Math.PI * 2 * i) / segs;
-        pts.push(wp(ox + Math.cos(a) * r, oy + Math.sin(a) * r, oz, cx, cy, fov, camDist));
+      // Main machined toothed body
+      ctx.beginPath();
+      for (let i = 0; i < teeth; i++) {
+        const a = (Math.PI * 2 * i) / teeth;
+        const p0 = [Math.cos(a - baseHalf) * rootR, Math.sin(a - baseHalf) * rootR];
+        const p1 = [Math.cos(a - tipHalf) * outerR, Math.sin(a - tipHalf) * outerR];
+        const p2 = [Math.cos(a + tipHalf) * outerR, Math.sin(a + tipHalf) * outerR];
+        const p3 = [Math.cos(a + baseHalf) * rootR, Math.sin(a + baseHalf) * rootR];
+        if (i === 0) ctx.moveTo(p0[0], p0[1]);
+        else ctx.lineTo(p0[0], p0[1]);
+        ctx.lineTo(p1[0], p1[1]);
+        ctx.lineTo(p2[0], p2[1]);
+        ctx.lineTo(p3[0], p3[1]);
       }
-      return pts;
-    }
+      ctx.closePath();
+      ctx.fillStyle = makeMetallicConic(-spinAng + rotY, 0, 0, metalLight, metalMid, metalDark, 0.98);
+      ctx.fill();
+      ctx.strokeStyle = rgbStr(metalLight, 0.55);
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
 
-    function drawExtrudedDisc(ox, oy, oz, r, thick, segs, fillTop, fillSide, strokeTop, cx, cy, fov, camDist) {
-      const back = circlePts(ox, oy, oz - thick, r, segs, cx, cy, fov, camDist);
-      const front = circlePts(ox, oy, oz, r, segs, cx, cy, fov, camDist);
-      // Side rim wall
-      for (let i = 0; i < segs; i++) {
-        const n = (i + 1) % segs;
-        drawPoly([back[i], back[n], front[n], front[i]], fillSide, null, 0);
-      }
-      drawPoly(front, fillTop, strokeTop, 1.0);
-    }
+      // Cutaway circular window revealing movement depth
+      ctx.beginPath();
+      ctx.arc(0, 0, rootR * 0.78, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8, 8, 11, 0.85)";
+      ctx.fill();
+      ctx.strokeStyle = rgbStr(metalDark, 0.9);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
 
-    function draw3DGear(gx, gy, gz, outerR, innerR, teeth, spinAng, metalLight, metalMid, metalDark, cx, cy, fov, camDist) {
-      const pts = [];
-      const steps = teeth * 4;
-      for (let i = 0; i < steps; i++) {
-        const phase = i % 4;
-        const a = spinAng + (Math.PI * 2 * i) / steps;
-        const r = (phase === 1 || phase === 2) ? outerR : innerR;
-        pts.push(wp(gx + Math.cos(a) * r, gy + Math.sin(a) * r, gz, cx, cy, fov, camDist));
-      }
-      // Subtle 3D thickness back shadow
-      const backPts = [];
-      for (let i = 0; i < steps; i++) {
-        const phase = i % 4;
-        const a = spinAng + (Math.PI * 2 * i) / steps;
-        const r = (phase === 1 || phase === 2) ? outerR : innerR;
-        backPts.push(wp(gx + Math.cos(a) * r, gy + Math.sin(a) * r, gz - 0.045, cx, cy, fov, camDist));
-      }
-      drawPoly(backPts, rgbStr(metalDark, 0.85), null, 0);
-
-      const center = wp(gx, gy, gz, cx, cy, fov, camDist);
-      const grad = ctx.createRadialGradient(
-        center.sx - outerR * 12, center.sy - outerR * 12, 1,
-        center.sx, center.sy, outerR * center.scale * 1.15
-      );
-      grad.addColorStop(0, rgbStr(metalLight, 0.98));
-      grad.addColorStop(0.55, rgbStr(metalMid, 0.95));
-      grad.addColorStop(1, rgbStr(metalDark, 0.95));
-      drawPoly(pts, grad, rgbStr(metalLight, 0.65), 0.7);
-
-      // Hollow cutout ring + 4 watchmaker spokes
-      const holePts = circlePts(gx, gy, gz + 0.004, innerR * 0.68, 20, cx, cy, fov, camDist);
-      drawPoly(holePts, rgbStr(pal.dial, 0.72), rgbStr(metalDark, 0.75), 0.65);
-
-      for (let s = 0; s < 4; s++) {
-        const a = spinAng + (Math.PI * s) / 2;
-        const p1 = wp(gx + Math.cos(a) * innerR * 0.22, gy + Math.sin(a) * innerR * 0.22, gz + 0.006, cx, cy, fov, camDist);
-        const p2 = wp(gx + Math.cos(a) * innerR * 0.70, gy + Math.sin(a) * innerR * 0.70, gz + 0.006, cx, cy, fov, camDist);
+      // Tapered watchmaker spokes
+      for (let s = 0; s < spokes; s++) {
+        const a = (Math.PI * 2 * s) / spokes;
+        ctx.save();
+        ctx.rotate(a);
         ctx.beginPath();
-        ctx.moveTo(p1.sx, p1.sy);
-        ctx.lineTo(p2.sx, p2.sy);
-        ctx.strokeStyle = rgbStr(metalLight, 0.92);
-        ctx.lineWidth = Math.max(1.5, innerR * 5.2);
+        ctx.moveTo(rootR * 0.22, -outerR * 0.085);
+        ctx.lineTo(rootR * 0.80, -outerR * 0.052);
+        ctx.lineTo(rootR * 0.80, outerR * 0.052);
+        ctx.lineTo(rootR * 0.22, outerR * 0.085);
+        ctx.closePath();
+        ctx.fillStyle = makeMetallicConic(-a - spinAng, 0, 0, metalLight, metalMid, metalDark, 1);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Machined center hub collet
+      ctx.beginPath();
+      ctx.arc(0, 0, rootR * 0.28, 0, Math.PI * 2);
+      ctx.fillStyle = makeMetallicConic(rotY, 0, 0, metalLight, metalMid, metalDark, 1);
+      ctx.fill();
+      ctx.strokeStyle = rgbStr(metalLight, 0.65);
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+
+      if (hasRuby) {
+        drawRuby(0, 0, rootR * 0.145);
+      }
+      ctx.restore();
+    }
+
+    function drawMicroScrew(x, y, r, angle = 0.7) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      const sg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+      sg.addColorStop(0, "#dbeafe");
+      sg.addColorStop(0.55, "#64748b");
+      sg.addColorStop(1, "#1e293b");
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = sg;
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = Math.max(0.7, r * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.75, 0);
+      ctx.lineTo(r * 0.75, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDauphineHand(angle, length, tail, width, shadowOff, lightC, darkC, isSeconds = false) {
+      if (isSeconds) {
+        ctx.save();
+        ctx.rotate(angle);
+        // Subtle cast shadow
+        ctx.save();
+        ctx.translate(shadowOff, shadowOff);
+        ctx.beginPath();
+        ctx.moveTo(-tail, 0);
+        ctx.lineTo(length, 0);
+        ctx.strokeStyle = "rgba(0,0,0,0.34)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+        // Ultra-thin sweeping 24K gold needle
+        ctx.beginPath();
+        ctx.moveTo(-tail, 0);
+        ctx.lineTo(length, 0);
+        ctx.strokeStyle = rgbStr(pal.goldLight, 1);
+        ctx.lineWidth = 1.35;
         ctx.lineCap = "round";
         ctx.stroke();
+        // Breguet circular counterweight
+        ctx.beginPath();
+        ctx.arc(-tail * 0.56, 0, 4.4, 0, Math.PI * 2);
+        ctx.fillStyle = rgbStr(pal.dial, 0.92);
+        ctx.fill();
+        ctx.strokeStyle = rgbStr(pal.goldLight, 1);
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+        return;
       }
 
-      // Center pinion + jewel bearing
-      const hubPts = circlePts(gx, gy, gz + 0.01, innerR * 0.25, 14, cx, cy, fov, camDist);
-      drawPoly(hubPts, rgbStr(metalLight, 1), rgbStr(metalDark, 0.8), 0.6);
-      const jewelPts = circlePts(gx, gy, gz + 0.014, innerR * 0.11, 10, cx, cy, fov, camDist);
-      drawPoly(jewelPts, rgbStr(pal.goldLight, 0.95), null, 0);
-    }
+      ctx.save();
+      ctx.rotate(angle);
+      // Soft offset dial shadow
+      ctx.save();
+      ctx.translate(shadowOff, shadowOff * 1.15);
+      ctx.beginPath();
+      ctx.moveTo(-tail, 0);
+      ctx.lineTo(0, -width);
+      ctx.lineTo(length, 0);
+      ctx.lineTo(0, width);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+      ctx.fill();
+      ctx.restore();
 
-    function drawHand(angle, length, tail, width, z, color, edgeColor, cx, cy, fov, camDist) {
-      const ca = Math.cos(angle), sa = Math.sin(angle);
-      const nx = -sa, ny = ca;
-      const tip = wp(ca * length, sa * length, z, cx, cy, fov, camDist);
-      const left = wp(nx * width, ny * width, z, cx, cy, fov, camDist);
-      const right = wp(-nx * width, -ny * width, z, cx, cy, fov, camDist);
-      const back = wp(-ca * tail, -sa * tail, z, cx, cy, fov, camDist);
-      drawPoly([back, left, tip, right], color, edgeColor, 0.7);
+      // Upper bright chamfered facet
+      ctx.beginPath();
+      ctx.moveTo(-tail, 0);
+      ctx.lineTo(0, -width);
+      ctx.lineTo(length, 0);
+      ctx.closePath();
+      ctx.fillStyle = rgbStr(lightC, 0.99);
+      ctx.fill();
+
+      // Lower shaded metallic facet
+      ctx.beginPath();
+      ctx.moveTo(-tail, 0);
+      ctx.lineTo(length, 0);
+      ctx.lineTo(0, width);
+      ctx.closePath();
+      ctx.fillStyle = rgbStr(darkC, 0.98);
+      ctx.fill();
+
+      // Razor-sharp center ridge highlight
+      ctx.beginPath();
+      ctx.moveTo(-tail * 0.85, 0);
+      ctx.lineTo(length * 0.94, 0);
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+      ctx.restore();
     }
 
     function render(timeSec) {
       ctx.clearRect(0, 0, w, h);
       const cx = w * 0.5;
       const cy = h * 0.50;
-      const fov = Math.min(w * 0.95, h * 1.92);
-      const camDist = 3.55;
       const e = explodeCur;
+      // Dynamically adjust zoom slightly so exploded view always fits comfortably with margin
+      const baseFov = Math.min(w * 0.98, h * 1.56);
+      const fov = baseFov * (1 - e * 0.16);
+      const camDist = 3.55;
+      const unitR = 1.04;
+      const silverL = [245, 247, 250], silverM = [182, 188, 198], silverD = [92, 96, 106];
 
-      // Ground studio contact shadow
-      const shCenter = wp(0, 0.12, -1.25 * e - 0.16, cx, cy, fov, camDist);
-      const shR = 1.02 * shCenter.scale;
-      const sg = ctx.createRadialGradient(shCenter.sx, shCenter.sy, shR * 0.1, shCenter.sx, shCenter.sy, shR * 1.25);
-      sg.addColorStop(0, pal.isLight ? "rgba(17,17,20,0.18)" : "rgba(0,0,0,0.68)");
-      sg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = sg;
+      // Ambient studio contact pool beneath the timepiece
+      const floor = wp(0, 0.14, -1.42 * e - 0.18, cx, cy, fov, camDist);
+      const fg = ctx.createRadialGradient(floor.sx, floor.sy, 8, floor.sx, floor.sy, floor.scale * 1.38);
+      fg.addColorStop(0, pal.isLight ? "rgba(18,18,22,0.16)" : "rgba(0,0,0,0.72)");
+      fg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.ellipse(shCenter.sx, shCenter.sy, shR * 1.2, shR * 0.85, 0, 0, Math.PI * 2);
+      ctx.ellipse(floor.sx, floor.sy, floor.scale * 1.38, floor.scale * 0.86, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golden CAD axial alignment guide rails when exploded!
-      if (e > 0.06) {
+      // Whisper-fine golden hairline exploded CAD axis
+      if (e > 0.08) {
+        const pTop = wp(0, 0, 1.12 * e, cx, cy, fov, camDist);
+        const pBot = wp(0, 0, -1.28 * e, cx, cy, fov, camDist);
         ctx.save();
-        ctx.setLineDash([3, 4]);
-        ctx.strokeStyle = rgbStr(pal.gold, Math.min(0.45, e * 0.52));
-        ctx.lineWidth = 0.85;
-        const rails = [[0, 0], [0.95, 0], [-0.95, 0], [0, 0.95], [0, -0.95]];
-        for (const [rx, ry] of rails) {
-          const pA = wp(rx, ry, -1.22 * e, cx, cy, fov, camDist);
-          const pB = wp(rx, ry, 1.12 * e, cx, cy, fov, camDist);
-          ctx.beginPath();
-          ctx.moveTo(pA.sx, pA.sy);
-          ctx.lineTo(pB.sx, pB.sy);
-          ctx.stroke();
-        }
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = rgbStr(pal.gold, Math.min(0.42, e * 0.45));
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(pBot.sx, pBot.sy);
+        ctx.lineTo(pTop.sx, pTop.sy);
+        ctx.stroke();
         ctx.restore();
       }
 
-      // Dynamic Back-to-Front Z-Order of the 7 watch layers
-      const zCase = -1.22 * e;
-      const zG1 = -0.82 * e;
-      const zG2 = -0.60 * e;
-      const zG3 = -0.42 * e;
-      const zDial = -0.10 * e;
+      const zCase = -1.28 * e;
+      const zPlate = -0.94 * e;
+      const zG1 = -0.68 * e;
+      const zG2 = -0.52 * e;
+      const zG3 = -0.40 * e;
+      const zBridge = -0.26 * e;
+      const zDial = -0.05 * e;
       const zHands = 0.28 * e;
       const zBezel = 0.68 * e;
       const zCrystal = 1.12 * e;
@@ -843,263 +949,448 @@
       const secAng = ((t.s / 60) * Math.PI * 2) - Math.PI / 2;
       const minAng = (((t.m + t.s / 60) / 60) * Math.PI * 2) - Math.PI / 2;
       const hrAng = ((((t.h % 12) + t.m / 60) / 12) * Math.PI * 2) - Math.PI / 2;
+      const sheenAng = rotY * 1.4 + rotX * 0.9 + Math.sin(timeSec * 0.45) * 0.18;
 
       const layers = [
-        // LAYER 1: Caseback & Sculpted Gold Lugs
+        // LAYER 0: Velvet Leather Strap + Sculpted Gold Lugs + Caseback with Metallic Sidewall
         {
           z: wp(0, 0, zCase, cx, cy, fov, camDist).z,
           draw() {
-            const lugSpread = 0.18 * e;
-            const lugW = 0.16;
-            const lugs = [
-              [[-0.46, -0.82 - lugSpread], [-0.30, -0.82 - lugSpread], [-0.28, -1.22 - lugSpread], [-0.44, -1.22 - lugSpread]],
-              [[0.30, -0.82 - lugSpread], [0.46, -0.82 - lugSpread], [0.44, -1.22 - lugSpread], [0.28, -1.22 - lugSpread]],
-              [[-0.44, 1.22 + lugSpread], [-0.28, 1.22 + lugSpread], [-0.30, 0.82 + lugSpread], [-0.46, 0.82 + lugSpread]],
-              [[0.28, 1.22 + lugSpread], [0.44, 1.22 + lugSpread], [0.46, 0.82 + lugSpread], [0.30, 0.82 + lugSpread]],
-            ];
-            for (const lg of lugs) {
-              const pts = lg.map(([lx, ly]) => wp(lx, ly, zCase - 0.02, cx, cy, fov, camDist));
-              drawPoly(pts, rgbStr(pal.gold, 0.92), rgbStr(pal.goldLight, 0.72), 0.75);
-              void lugW;
-            }
-            const cCenter = wp(0, 0, zCase, cx, cy, fov, camDist);
-            const cGrad = ctx.createRadialGradient(
-              cCenter.sx - 26, cCenter.sy - 26, 4,
-              cCenter.sx, cCenter.sy, cCenter.scale * 1.15
-            );
-            cGrad.addColorStop(0, rgbStr(pal.goldLight, 0.96));
-            cGrad.addColorStop(0.28, rgbStr(pal.gold, 0.95));
-            cGrad.addColorStop(0.75, rgbStr(pal.caseDark, 0.98));
-            cGrad.addColorStop(1, rgbStr(pal.goldDark, 0.98));
-            drawExtrudedDisc(
-              0, 0, zCase, 1.02, 0.11, 36,
-              cGrad, rgbStr(pal.goldDark, 0.95), rgbStr(pal.goldLight, 0.55),
-              cx, cy, fov, camDist
-            );
+            withLayer3D(zCase, unitR, cx, cy, fov, camDist, () => {
+              const sSpread = 16 * e;
+              // Top & Bottom matte obsidian/ivory strap hints
+              const strapGradTop = ctx.createLinearGradient(0, -146 - sSpread, 0, -90 - sSpread);
+              strapGradTop.addColorStop(0, "rgba(0,0,0,0)");
+              strapGradTop.addColorStop(1, pal.isLight ? "rgba(32,30,28,0.85)" : "rgba(24,23,28,0.95)");
+              ctx.fillStyle = strapGradTop;
+              ctx.beginPath();
+              ctx.roundRect(-42, -146 - sSpread, 84, 58, 8);
+              ctx.fill();
+
+              const strapGradBot = ctx.createLinearGradient(0, 90 + sSpread, 0, 146 + sSpread);
+              strapGradBot.addColorStop(0, pal.isLight ? "rgba(32,30,28,0.85)" : "rgba(24,23,28,0.95)");
+              strapGradBot.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.fillStyle = strapGradBot;
+              ctx.beginPath();
+              ctx.roundRect(-42, 88 + sSpread, 84, 58, 8);
+              ctx.fill();
+
+              // 4 sculpted tapered brushed-gold lugs
+              const lugs = [
+                [[-56, -78 - sSpread * 0.5], [-38, -80 - sSpread * 0.5], [-38, -124 - sSpread * 0.5], [-50, -124 - sSpread * 0.5]],
+                [[56, -78 - sSpread * 0.5], [38, -80 - sSpread * 0.5], [38, -124 - sSpread * 0.5], [50, -124 - sSpread * 0.5]],
+                [[-56, 78 + sSpread * 0.5], [-38, 80 + sSpread * 0.5], [-38, 124 + sSpread * 0.5], [-50, 124 + sSpread * 0.5]],
+                [[56, 78 + sSpread * 0.5], [38, 80 + sSpread * 0.5], [38, 124 + sSpread * 0.5], [50, 124 + sSpread * 0.5]],
+              ];
+              for (const lg of lugs) {
+                ctx.beginPath();
+                ctx.moveTo(lg[0][0], lg[0][1]);
+                for (let k = 1; k < lg.length; k++) ctx.lineTo(lg[k][0], lg[k][1]);
+                ctx.closePath();
+                ctx.fillStyle = makeMetallicConic(sheenAng, 0, 0, pal.goldLight, pal.gold, pal.goldDark, 1);
+                ctx.fill();
+                ctx.strokeStyle = rgbStr(pal.goldLight, 0.55);
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+
+              // Real 3D metallic case side thickness bands
+              for (let step = 6; step >= 1; step--) {
+                ctx.save();
+                ctx.translate(0, step * 1.9);
+                ctx.beginPath();
+                ctx.arc(0, 0, 102, 0, Math.PI * 2);
+                ctx.fillStyle = makeMetallicConic(sheenAng + 0.5, 0, 0, pal.goldLight, pal.goldDark, [28, 22, 12], 0.96);
+                ctx.fill();
+                ctx.restore();
+              }
+
+              // Brushed gold caseback disc
+              ctx.beginPath();
+              ctx.arc(0, 0, 102, 0, Math.PI * 2);
+              ctx.fillStyle = makeMetallicConic(sheenAng, 0, 0, pal.goldLight, pal.gold, pal.goldDark, 1);
+              ctx.fill();
+              ctx.strokeStyle = rgbStr(pal.goldLight, 0.7);
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+
+              // Recessed exhibition dark inner floor
+              ctx.beginPath();
+              ctx.arc(0, 0, 88, 0, Math.PI * 2);
+              ctx.fillStyle = rgbStr(pal.caseDark, 0.96);
+              ctx.fill();
+            });
           },
         },
-        // LAYER 2A: Large Gold Mainspring Gear (flies in from left-top)
+        // LAYER 1: Ruthenium-Black Movement Mainplate with Geneva Stripes & Perlage
         {
-          z: wp(-0.24 - 0.34 * e, -0.14 - 0.16 * e, zG1, cx, cy, fov, camDist).z,
+          z: wp(0, 0, zPlate, cx, cy, fov, camDist).z,
           draw() {
-            draw3DGear(
-              -0.24 - 0.34 * e, -0.14 - 0.16 * e, zG1,
-              0.44, 0.37, 16, timeSec * 0.55,
-              pal.goldLight, pal.gold, pal.goldDark,
-              cx, cy, fov, camDist
-            );
+            withLayer3D(zPlate, unitR, cx, cy, fov, camDist, () => {
+              ctx.beginPath();
+              ctx.arc(0, 0, 87, 0, Math.PI * 2);
+              ctx.fillStyle = pal.isLight ? "#e6dfd2" : "#18181d";
+              ctx.fill();
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(0, 0, 86, 0, Math.PI * 2);
+              ctx.clip();
+              // Subtle Geneva stripes (Côtes de Genève)
+              ctx.strokeStyle = pal.isLight ? "rgba(17,17,20,0.06)" : "rgba(255,248,226,0.055)";
+              ctx.lineWidth = 5;
+              for (let y = -90; y <= 90; y += 11) {
+                ctx.beginPath();
+                ctx.moveTo(-95, y);
+                ctx.lineTo(95, y);
+                ctx.stroke();
+              }
+              // Faint circular perlage rings
+              ctx.strokeStyle = rgbStr(pal.gold, 0.14);
+              ctx.lineWidth = 0.75;
+              for (const rr of [24, 46, 68, 82]) {
+                ctx.beginPath();
+                ctx.arc(0, 0, rr, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              ctx.restore();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, 87, 0, Math.PI * 2);
+              ctx.strokeStyle = rgbStr(pal.gold, 0.55);
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+            });
           },
         },
-        // LAYER 2B: Platinum/Ivory Escapement Gear (flies in from right-top)
+        // LAYER 2: 4 Intricate Spinning Swiss Gears with Crimson Ruby Jewels
         {
-          z: wp(0.32 + 0.30 * e, -0.12 - 0.14 * e, zG2, cx, cy, fov, camDist).z,
+          z: wp(0, 0, zG1, cx, cy, fov, camDist).z,
           draw() {
-            draw3DGear(
-              0.32 + 0.30 * e, -0.12 - 0.14 * e, zG2,
-              0.31, 0.25, 12, -timeSec * 0.92 + 0.2,
-              pal.ivory, pal.goldLight, pal.goldDark,
-              cx, cy, fov, camDist
-            );
+            withLayer3D(zG1, unitR, cx, cy, fov, camDist, () => {
+              drawPrecisionGear(-28 - 22 * e, -22 - 12 * e, 36, 22, timeSec * 0.42, pal.goldLight, pal.gold, pal.goldDark, true, 5);
+            });
           },
         },
-        // LAYER 2C: Tourbillon Gold Balance Wheel (visible through open-heart window even assembled!)
         {
-          z: wp(0, 0.33 + 0.18 * e, zG3, cx, cy, fov, camDist).z,
+          z: wp(0, 0, zG2, cx, cy, fov, camDist).z,
           draw() {
-            draw3DGear(
-              0, 0.33 + 0.18 * e, zG3,
-              0.27, 0.22, 14, timeSec * 2.1 + pulseEnergy * 2.5,
-              pal.goldLight, pal.gold, pal.goldDark,
-              cx, cy, fov, camDist
-            );
+            withLayer3D(zG2, unitR, cx, cy, fov, camDist, () => {
+              drawPrecisionGear(30 + 20 * e, -20 - 10 * e, 25, 16, -timeSec * 0.72 + 0.15, silverL, silverM, silverD, true, 4);
+              drawPrecisionGear(38 + 16 * e, 24 + 10 * e, 20, 14, timeSec * 0.95, pal.goldLight, pal.gold, pal.goldDark, true, 4);
+            });
           },
         },
-        // LAYER 3: Open-Heart Sunburst Dial + 60 Ticks + 12 Raised Gold Batons
+        // Beating Tourbillon Balance Wheel + Hairspring at 6 o'clock
+        {
+          z: wp(0, 0, zG3, cx, cy, fov, camDist).z,
+          draw() {
+            withLayer3D(zG3, unitR, cx, cy, fov, camDist, () => {
+              const bx = 0, by = 36 + 10 * e;
+              const beat = Math.sin(timeSec * 7.5) * 0.42;
+              // Spiral golden hairspring coil
+              ctx.save();
+              ctx.translate(bx, by);
+              ctx.rotate(beat);
+              ctx.beginPath();
+              for (let i = 0; i <= 48; i++) {
+                const a = (i / 48) * Math.PI * 6;
+                const r = 3 + (i / 48) * 14;
+                const px = Math.cos(a) * r, py = Math.sin(a) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              }
+              ctx.strokeStyle = rgbStr(pal.goldLight, 0.85);
+              ctx.lineWidth = 0.85;
+              ctx.stroke();
+              ctx.restore();
+              drawPrecisionGear(bx, by, 24, 18, timeSec * 0.9 + beat * 0.6 + pulseEnergy * 2, pal.goldLight, pal.gold, pal.goldDark, true, 3);
+            });
+          },
+        },
+        // LAYER 3: Sculpted Brushed-Gold Tourbillon Bridge with Blued Micro-Screws
+        {
+          z: wp(0, 0, zBridge, cx, cy, fov, camDist).z,
+          draw() {
+            withLayer3D(zBridge, unitR, cx, cy, fov, camDist, () => {
+              const by = 36 + 6 * e;
+              ctx.beginPath();
+              ctx.moveTo(-29, by - 2);
+              ctx.quadraticCurveTo(-12, by - 8, 0, by - 7);
+              ctx.quadraticCurveTo(12, by - 8, 29, by - 2);
+              ctx.arc(29, by, 4, -Math.PI / 2, Math.PI / 2);
+              ctx.quadraticCurveTo(12, by + 8, 0, by + 7);
+              ctx.quadraticCurveTo(-12, by + 8, -29, by + 2);
+              ctx.arc(-29, by, 4, Math.PI / 2, -Math.PI / 2);
+              ctx.closePath();
+              ctx.fillStyle = makeMetallicConic(sheenAng, 0, by, pal.goldLight, pal.gold, pal.goldDark, 0.98);
+              ctx.fill();
+              ctx.strokeStyle = rgbStr(pal.goldLight, 0.72);
+              ctx.lineWidth = 0.85;
+              ctx.stroke();
+              drawMicroScrew(-27, by, 3.0, 0.6);
+              drawMicroScrew(27, by, 3.0, -0.5);
+              drawRuby(0, by, 4.6);
+            });
+          },
+        },
+        // LAYER 4: Sunburst Open-Heart Luxury Dial + XII + Applied 3D Beveled Gold Indices
         {
           z: wp(0, 0, zDial, cx, cy, fov, camDist).z,
           draw() {
-            const dCenter = wp(0, 0, zDial, cx, cy, fov, camDist);
-            const dg = ctx.createRadialGradient(
-              dCenter.sx - 18, dCenter.sy - 20, 4,
-              dCenter.sx, dCenter.sy, dCenter.scale * 0.95
-            );
-            dg.addColorStop(0, rgbStr(pal.dialInner, 0.96));
-            dg.addColorStop(1, rgbStr(pal.dial, 0.96));
-            const dialPts = circlePts(0, 0, zDial, 0.90, 40, cx, cy, fov, camDist);
-            drawPoly(dialPts, dg, rgbStr(pal.gold, 0.55), 0.9);
-
-            // Open-heart tourbillon aperture window at 6 o'clock (reveals spinning gold gear)
-            const ohPts = circlePts(0, 0.33, zDial + 0.008, 0.24, 24, cx, cy, fov, camDist);
-            drawPoly(ohPts, rgbStr(pal.caseDark, pal.isLight ? 0.22 : 0.72), rgbStr(pal.goldLight, 0.92), 1.35);
-            // Mini tourbillon gear peek inside window when assembled
-            if (e < 0.35) {
-              draw3DGear(
-                0, 0.33, zDial + 0.012,
-                0.20, 0.16, 12, timeSec * 2.2 + pulseEnergy * 2.5,
-                pal.goldLight, pal.gold, pal.goldDark,
-                cx, cy, fov, camDist
-              );
-            }
-
-            // 60 precision minute ticks
-            for (let m = 0; m < 60; m++) {
-              if (m % 5 === 0) continue;
-              const a = (Math.PI * 2 * m) / 60;
-              const p1 = wp(Math.cos(a) * 0.80, Math.sin(a) * 0.80, zDial + 0.012, cx, cy, fov, camDist);
-              const p2 = wp(Math.cos(a) * 0.85, Math.sin(a) * 0.85, zDial + 0.012, cx, cy, fov, camDist);
+            withLayer3D(zDial, unitR, cx, cy, fov, camDist, () => {
+              // Main dial disc with live open-heart circular cutout at 6 o'clock!
+              ctx.save();
               ctx.beginPath();
-              ctx.moveTo(p1.sx, p1.sy);
-              ctx.lineTo(p2.sx, p2.sy);
-              ctx.strokeStyle = rgbStr(pal.ivory, 0.36);
-              ctx.lineWidth = 0.75;
-              ctx.stroke();
-            }
+              ctx.arc(0, 0, 89, 0, Math.PI * 2);
+              // Counter-clockwise cutout hole for open-heart window
+              ctx.arc(0, 36, 23, 0, Math.PI * 2, true);
+              ctx.fillStyle = pal.isLight
+                ? makeMetallicConic(sheenAng, 0, 0, [255, 255, 255], [244, 239, 228], [228, 221, 206], 0.97)
+                : makeMetallicConic(sheenAng, 0, 0, [34, 33, 38], [16, 16, 20], [8, 8, 10], 0.97);
+              ctx.fill("evenodd");
+              ctx.restore();
 
-            // 12 Raised 3D Gold Hour Batons (fan out slightly on explode!)
-            const bSpread = 0.15 * e;
-            for (let hh = 0; hh < 12; hh++) {
-              const a = (Math.PI * 2 * hh) / 12 - Math.PI / 2;
-              const isCard = hh % 3 === 0;
-              const rIn = (isCard ? 0.66 : 0.71) + bSpread;
-              const rOut = 0.85 + bSpread;
-              const p1 = wp(Math.cos(a) * rIn, Math.sin(a) * rIn, zDial + 0.025 + 0.04 * e, cx, cy, fov, camDist);
-              const p2 = wp(Math.cos(a) * rOut, Math.sin(a) * rOut, zDial + 0.025 + 0.04 * e, cx, cy, fov, camDist);
+              // Outer subtle gold dial rim
               ctx.beginPath();
-              ctx.moveTo(p1.sx, p1.sy);
-              ctx.lineTo(p2.sx, p2.sy);
-              ctx.strokeStyle = rgbStr(isCard ? pal.goldLight : pal.gold, 0.98);
-              ctx.lineWidth = isCard ? 2.8 : 1.7;
-              ctx.lineCap = "round";
+              ctx.arc(0, 0, 89, 0, Math.PI * 2);
+              ctx.strokeStyle = rgbStr(pal.gold, 0.45);
+              ctx.lineWidth = 1.1;
               ctx.stroke();
-            }
+
+              // Live tourbillon peek inside aperture when assembled
+              if (e < 0.36) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 36, 22.2, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.fillStyle = pal.isLight ? "rgba(30,26,22,0.88)" : "rgba(5,5,7,0.94)";
+                ctx.fillRect(-26, 10, 52, 52);
+                const beat = Math.sin(timeSec * 7.5) * 0.4;
+                drawPrecisionGear(0, 36, 19.5, 16, timeSec * 1.1 + beat + pulseEnergy * 2, pal.goldLight, pal.gold, pal.goldDark, true, 3);
+                drawMicroScrew(-18, 36, 2.3, 0.5);
+                drawMicroScrew(18, 36, 2.3, -0.5);
+                ctx.restore();
+              }
+
+              // Gold beveled ring framing open-heart aperture
+              ctx.beginPath();
+              ctx.arc(0, 36, 23, 0, Math.PI * 2);
+              ctx.strokeStyle = makeMetallicConic(sheenAng + 0.4, 0, 36, pal.goldLight, pal.gold, pal.goldDark, 1);
+              ctx.lineWidth = 2.6;
+              ctx.stroke();
+
+              // Precision railway minute track (60 ultra-fine ticks)
+              for (let m = 0; m < 60; m++) {
+                const a = (Math.PI * 2 * m) / 60 - Math.PI / 2;
+                const isHr = m % 5 === 0;
+                const r1 = isHr ? 79 : 82;
+                const r2 = 86;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+                ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+                ctx.strokeStyle = rgbStr(pal.ivory, isHr ? 0.55 : 0.25);
+                ctx.lineWidth = isHr ? 1.1 : 0.65;
+                ctx.stroke();
+              }
+
+              // 12 Applied 3D Beveled Gold Baton Indices (fan out gracefully on explode!)
+              const bSpread = 12 * e;
+              for (let hh = 0; hh < 12; hh++) {
+                if (hh === 6) continue; // open-heart sits at 6 o'clock
+                const a = (Math.PI * 2 * hh) / 12 - Math.PI / 2;
+                if (hh === 0) {
+                  // Refined serif Roman XII at 12 o'clock
+                  ctx.save();
+                  ctx.translate(0, -64 - bSpread * 0.6);
+                  ctx.font = "700 13.5px Georgia, 'Times New Roman', serif";
+                  ctx.textAlign = "center";
+                  ctx.textBaseline = "middle";
+                  ctx.fillStyle = "rgba(0,0,0,0.45)";
+                  ctx.fillText("XII", 0.6, 1.0);
+                  ctx.fillStyle = rgbStr(pal.goldLight, 0.98);
+                  ctx.fillText("XII", 0, 0);
+                  ctx.restore();
+                  continue;
+                }
+                const isCard = hh === 3 || hh === 9;
+                const len = isCard ? 16 : 12;
+                const wid = isCard ? 2.4 : 1.7;
+                ctx.save();
+                ctx.rotate(a + Math.PI / 2);
+                ctx.translate(0, -76 - bSpread);
+                // Shadow
+                ctx.fillStyle = "rgba(0,0,0,0.42)";
+                ctx.fillRect(-wid + 0.8, 1.2, wid * 2, len);
+                // Left bright gold facet
+                ctx.fillStyle = rgbStr(pal.goldLight, 1);
+                ctx.fillRect(-wid, 0, wid, len);
+                // Right deep bronze facet
+                ctx.fillStyle = rgbStr(pal.goldDark, 1);
+                ctx.fillRect(0, 0, wid, len);
+                ctx.restore();
+              }
+
+              // Engraved micro-branding
+              ctx.font = "600 6.2px -apple-system, BlinkMacSystemFont, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillStyle = rgbStr(pal.goldLight, 0.78);
+              ctx.fillText("CHRONO • GENÈVE", 0, -40);
+            });
           },
         },
-        // LAYER 4: Real-Time Timezone Dauphine Watch Hands
+        // LAYER 5: Faceted Two-Tone Dauphine Hands + Real Cast Shadows
         {
           z: wp(0, 0, zHands, cx, cy, fov, camDist).z,
           draw() {
-            // Hour hand (champagne gold)
-            drawHand(hrAng, 0.48, 0.10, 0.042, zHands, rgbStr(pal.gold, 0.98), rgbStr(pal.goldLight, 0.8), cx, cy, fov, camDist);
-            // Minute hand (ivory white)
-            drawHand(minAng, 0.70, 0.12, 0.032, zHands + 0.08 * e + 0.015, rgbStr(pal.hand, 0.98), rgbStr(pal.goldLight, 0.65), cx, cy, fov, camDist);
-            // Sweeping 24K seconds needle
-            drawHand(secAng, 0.79, 0.20, 0.012, zHands + 0.16 * e + 0.03, rgbStr(pal.goldLight, 1), null, cx, cy, fov, camDist);
-            // Center pinion cap
-            const pinPts = circlePts(0, 0, zHands + 0.18 * e + 0.038, 0.058, 16, cx, cy, fov, camDist);
-            drawPoly(pinPts, rgbStr(pal.goldLight, 1), rgbStr(pal.goldDark, 0.9), 0.8);
+            withLayer3D(zHands, unitR, cx, cy, fov, camDist, () => {
+              drawDauphineHand(hrAng, 44, 10, 4.4, 2.2, pal.goldLight, pal.goldDark, false);
+              drawDauphineHand(minAng, 68, 12, 3.4, 2.6, pal.ivory, pal.gold, false);
+              drawDauphineHand(secAng, 77, 19, 1.2, 3.2, pal.goldLight, pal.gold, true);
+              // Machined center pinion cap
+              ctx.beginPath();
+              ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+              ctx.fillStyle = makeMetallicConic(sheenAng, 0, 0, pal.goldLight, pal.gold, pal.goldDark, 1);
+              ctx.fill();
+              ctx.strokeStyle = rgbStr(pal.goldDark, 0.9);
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+              ctx.fillStyle = rgbStr(pal.goldLight, 1);
+              ctx.fill();
+            });
           },
         },
-        // LAYER 5: Fluted 3D Gold Bezel + Sliding Winding Crown + Luminous Progress Arc
+        // LAYER 6: Fluted 72-Ridge 3D Gold Bezel + Sliding Knurled Crown + Progress Halo
         {
           z: wp(0, 0, zBezel, cx, cy, fov, camDist).z,
           draw() {
-            // Sliding 3D winding crown flying in at 3 o'clock!
-            const crownX = 1.07 + 0.68 * e;
-            const crPts = [
-              wp(crownX - 0.09, -0.11, zBezel - 0.05, cx, cy, fov, camDist),
-              wp(crownX + 0.10, -0.11, zBezel - 0.05, cx, cy, fov, camDist),
-              wp(crownX + 0.10, 0.11, zBezel - 0.05, cx, cy, fov, camDist),
-              wp(crownX - 0.09, 0.11, zBezel - 0.05, cx, cy, fov, camDist),
-            ];
-            drawPoly(crPts, rgbStr(pal.gold, 0.98), rgbStr(pal.goldLight, 0.9), 0.8);
-            for (let g = -0.07; g <= 0.071; g += 0.035) {
-              const g1 = wp(crownX - 0.08, g, zBezel - 0.04, cx, cy, fov, camDist);
-              const g2 = wp(crownX + 0.09, g, zBezel - 0.04, cx, cy, fov, camDist);
-              ctx.beginPath();
-              ctx.moveTo(g1.sx, g1.sy);
-              ctx.lineTo(g2.sx, g2.sy);
-              ctx.strokeStyle = rgbStr(pal.goldDark, 0.72);
-              ctx.lineWidth = 0.8;
-              ctx.stroke();
-            }
-
-            // Outer fluted gold bezel ring
-            const segs = 48;
-            ctx.beginPath();
-            for (let i = 0; i <= segs; i++) {
-              const a = (Math.PI * 2 * i) / segs;
-              const p = wp(Math.cos(a) * 0.97, Math.sin(a) * 0.97, zBezel, cx, cy, fov, camDist);
-              if (i === 0) ctx.moveTo(p.sx, p.sy);
-              else ctx.lineTo(p.sx, p.sy);
-            }
-            ctx.strokeStyle = rgbStr(pal.gold, 0.92);
-            ctx.lineWidth = Math.max(4.5, 0.105 * fov / camDist);
-            ctx.stroke();
-
-            // Inner chamfered gold specular rim
-            ctx.beginPath();
-            for (let i = 0; i <= segs; i++) {
-              const a = (Math.PI * 2 * i) / segs;
-              const p = wp(Math.cos(a) * 0.91, Math.sin(a) * 0.91, zBezel + 0.015, cx, cy, fov, camDist);
-              if (i === 0) ctx.moveTo(p.sx, p.sy);
-              else ctx.lineTo(p.sx, p.sy);
-            }
-            ctx.strokeStyle = rgbStr(pal.goldLight, 0.85);
-            ctx.lineWidth = 1.1;
-            ctx.stroke();
-
-            // Subtle progress track around bezel
-            const progR = 1.10;
-            ctx.beginPath();
-            for (let i = 0; i <= 40; i++) {
-              const a = (Math.PI * 2 * i) / 40 - Math.PI / 2;
-              const p = wp(Math.cos(a) * progR, Math.sin(a) * progR, zBezel + 0.05, cx, cy, fov, camDist);
-              if (i === 0) ctx.moveTo(p.sx, p.sy);
-              else ctx.lineTo(p.sx, p.sy);
-            }
-            ctx.strokeStyle = pal.ringBg;
-            ctx.lineWidth = 2.6;
-            ctx.stroke();
-
-            // Active luminous gold/ivory progress arc
-            if (progress > 0.01) {
-              const arcSegs = Math.max(2, Math.round(44 * progress));
-              ctx.beginPath();
-              for (let i = 0; i <= arcSegs; i++) {
-                const u = (i / arcSegs) * progress;
-                const a = Math.PI * 2 * u - Math.PI / 2;
-                const p = wp(Math.cos(a) * progR, Math.sin(a) * progR, zBezel + 0.055, cx, cy, fov, camDist);
-                if (i === 0) ctx.moveTo(p.sx, p.sy);
-                else ctx.lineTo(p.sx, p.sy);
+            withLayer3D(zBezel, unitR, cx, cy, fov, camDist, () => {
+              // Sliding knurled 3D winding crown at 3 o'clock
+              const crownX = 104 + 54 * e;
+              // Crown stem pipe when exploded
+              if (e > 0.12) {
+                ctx.fillStyle = rgbStr(pal.goldDark, 0.9);
+                ctx.fillRect(96, -2.5, crownX - 96, 5);
               }
-              ctx.strokeStyle = rgbStr(pal.goldLight, 0.98);
-              ctx.lineWidth = 3.2;
-              ctx.lineCap = "round";
-              ctx.shadowColor = rgbStr(pal.gold, 0.9);
-              ctx.shadowBlur = 9;
-              ctx.stroke();
-              ctx.shadowBlur = 0;
-
-              // Diamond tip spark
-              const ta = Math.PI * 2 * progress - Math.PI / 2;
-              const tp = wp(Math.cos(ta) * progR, Math.sin(ta) * progR, zBezel + 0.06, cx, cy, fov, camDist);
+              ctx.save();
+              ctx.translate(crownX, 0);
+              const crGrad = ctx.createLinearGradient(0, -12, 0, 12);
+              crGrad.addColorStop(0, rgbStr(pal.goldDark, 1));
+              crGrad.addColorStop(0.32, rgbStr(pal.goldLight, 1));
+              crGrad.addColorStop(0.65, rgbStr(pal.gold, 1));
+              crGrad.addColorStop(1, rgbStr(pal.goldDark, 1));
+              ctx.fillStyle = crGrad;
               ctx.beginPath();
-              ctx.arc(tp.sx, tp.sy, 3.6, 0, Math.PI * 2);
-              ctx.fillStyle = "#ffffff";
-              ctx.shadowColor = rgbStr(pal.goldLight, 1);
-              ctx.shadowBlur = 10;
+              ctx.roundRect(-8, -11.5, 16, 23, 3.5);
               ctx.fill();
-              ctx.shadowBlur = 0;
-            }
+              ctx.strokeStyle = rgbStr(pal.goldDark, 0.85);
+              ctx.lineWidth = 0.8;
+              for (let gy = -8; gy <= 8.1; gy += 3.2) {
+                ctx.beginPath();
+                ctx.moveTo(-7, gy);
+                ctx.lineTo(7, gy);
+                ctx.stroke();
+              }
+              ctx.restore();
+
+              // Thick brushed-gold fluted bezel ring
+              ctx.beginPath();
+              ctx.arc(0, 0, 96, 0, Math.PI * 2);
+              ctx.strokeStyle = makeMetallicConic(sheenAng, 0, 0, pal.goldLight, pal.gold, pal.goldDark, 0.98);
+              ctx.lineWidth = 11;
+              ctx.stroke();
+
+              // 72 precision fluted light-catching ridges
+              for (let i = 0; i < 72; i++) {
+                const a = (Math.PI * 2 * i) / 72;
+                const lit = 0.5 + 0.5 * Math.cos(a * 2 - sheenAng * 2);
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * 91, Math.sin(a) * 91);
+                ctx.lineTo(Math.cos(a) * 101.5, Math.sin(a) * 101.5);
+                ctx.strokeStyle = lit > 0.5
+                  ? rgbStr(pal.goldLight, (lit - 0.35) * 0.85)
+                  : rgbStr(pal.goldDark, (0.75 - lit) * 0.65);
+                ctx.lineWidth = 1.05;
+                ctx.stroke();
+              }
+
+              // Crisp inner beveled specular step
+              ctx.beginPath();
+              ctx.arc(0, 0, 90.5, 0, Math.PI * 2);
+              ctx.strokeStyle = rgbStr(pal.goldLight, 0.85);
+              ctx.lineWidth = 1.1;
+              ctx.stroke();
+
+              // Ultra-refined outer luminous progress halo (0% -> 100%)
+              const progR = 112;
+              ctx.beginPath();
+              ctx.arc(0, 0, progR, 0, Math.PI * 2);
+              ctx.strokeStyle = pal.ringBg;
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+
+              if (progress > 0.01) {
+                const endA = -Math.PI / 2 + Math.PI * 2 * progress;
+                ctx.beginPath();
+                ctx.arc(0, 0, progR, -Math.PI / 2, endA);
+                ctx.strokeStyle = rgbStr(pal.goldLight, 0.98);
+                ctx.lineWidth = 2.8;
+                ctx.lineCap = "round";
+                ctx.shadowColor = rgbStr(pal.gold, 0.9);
+                ctx.shadowBlur = 9;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Pinpoint diamond tip
+                ctx.beginPath();
+                ctx.arc(Math.cos(endA) * progR, Math.sin(endA) * progR, 3.2, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.shadowColor = rgbStr(pal.goldLight, 1);
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+              }
+            });
           },
         },
-        // LAYER 6: Domed Sapphire Crystal Lens + Diagonal Glare
+        // LAYER 7: Domed Anti-Reflective Sapphire Crystal Lens
         {
           z: wp(0, 0, zCrystal, cx, cy, fov, camDist).z,
           draw() {
-            const gPts = circlePts(0, 0, zCrystal, 0.90, 36, cx, cy, fov, camDist);
-            const gc = wp(0, 0, zCrystal, cx, cy, fov, camDist);
-            const gg = ctx.createLinearGradient(gc.sx - 55, gc.sy - 55, gc.sx + 55, gc.sy + 55);
-            gg.addColorStop(0, "rgba(255,255,255,0.22)");
-            gg.addColorStop(0.32, "rgba(255,255,255,0.04)");
-            gg.addColorStop(0.55, "rgba(255,255,255,0.14)");
-            gg.addColorStop(1, "rgba(255,255,255,0.0)");
-            drawPoly(gPts, gg, rgbStr(pal.ivory, 0.28 + 0.25 * e), 0.95);
+            withLayer3D(zCrystal, unitR, cx, cy, fov, camDist, () => {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(0, 0, 90, 0, Math.PI * 2);
+              ctx.clip();
+              // Soft curved studio softbox diagonal reflection
+              const gl = ctx.createLinearGradient(-85, -85, 70, 70);
+              gl.addColorStop(0.0, "rgba(255,255,255,0.18)");
+              gl.addColorStop(0.28, "rgba(255,255,255,0.03)");
+              gl.addColorStop(0.46, "rgba(255,255,255,0.09)");
+              gl.addColorStop(0.60, "rgba(255,255,255,0.0)");
+              gl.addColorStop(1.0, "rgba(255,255,255,0.0)");
+              ctx.fillStyle = gl;
+              ctx.fillRect(-95, -95, 190, 190);
+              // Subtle domed rim sheen
+              const dome = ctx.createRadialGradient(0, 0, 62, 0, 0, 90);
+              dome.addColorStop(0, "rgba(255,255,255,0)");
+              dome.addColorStop(1, pal.isLight ? "rgba(255,255,255,0.32)" : "rgba(215,228,255,0.12)");
+              ctx.fillStyle = dome;
+              ctx.fillRect(-92, -92, 184, 184);
+              ctx.restore();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, 90, 0, Math.PI * 2);
+              ctx.strokeStyle = rgbStr(pal.ivory, 0.20 + 0.22 * e);
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+            });
           },
         },
       ];
 
-      // Sort back-to-front by real 3D depth so orbiting behind the watch flips layers properly!
       layers.sort((a, b) => b.z - a.z);
       for (let i = 0; i < layers.length; i++) {
         layers[i].draw();
@@ -1117,24 +1408,20 @@
       progress += (progressTarget - progress) * Math.min(1, dt * 6);
       pulseEnergy *= Math.pow(0.10, dt);
 
-      // Entrance auto-assembly (~0.25s pause exploded, then glide smoothly into locked watch!)
       if (entranceActive) {
         entranceTimer += dt;
-        if (entranceTimer > 1.85) {
-          entranceActive = false;
-        }
+        if (entranceTimer > 2.0) entranceActive = false;
       }
 
-      const scrollExplode = Math.max(0, Math.min(1, scrollYCur / 165));
+      const scrollExplode = Math.max(0, Math.min(1, scrollYCur / 175));
       const targetExplode = Math.max(
-        entranceActive && entranceTimer < 0.35 ? 1.0 : 0.0,
+        entranceActive && entranceTimer < 0.38 ? 1.0 : 0.0,
         manualExplode ? 1.0 : 0.0,
         scrollExplode
       );
-      explodeCur += (targetExplode - explodeCur) * Math.min(1, dt * 5.2);
+      explodeCur += (targetExplode - explodeCur) * Math.min(1, dt * 4.6);
 
       if (!dragging) {
-        // Gentle inertia damping back toward scroll/assembly showcase camera angle
         dragOffX += velX * dt;
         dragOffY += velY * dt;
         velX *= Math.pow(0.12, dt);
@@ -1143,10 +1430,10 @@
         dragOffY *= Math.pow(0.28, dt);
       }
 
-      const baseRotX = 0.14 + explodeCur * 0.56 + Math.sin(ts * 0.0007) * 0.04;
-      const baseRotY = -0.10 - explodeCur * 0.44 + Math.cos(ts * 0.00055) * 0.08;
-      rotX += (baseRotX + dragOffX - rotX) * Math.min(1, dt * 6.5);
-      rotY += (baseRotY + dragOffY - rotY) * Math.min(1, dt * 6.5);
+      const baseRotX = 0.14 + explodeCur * 0.50 + Math.sin(ts * 0.00055) * 0.03;
+      const baseRotY = -0.08 - explodeCur * 0.34 + Math.cos(ts * 0.00042) * 0.06;
+      rotX += (baseRotX + dragOffX - rotX) * Math.min(1, dt * 6.0);
+      rotY += (baseRotY + dragOffY - rotY) * Math.min(1, dt * 6.0);
 
       render(ts / 1000);
       rafId = requestAnimationFrame(loop);
@@ -1172,8 +1459,8 @@
       updateExplodeBtnUI();
       if (reducedMotion) {
         explodeCur = manualExplode ? 1.0 : 0.0;
-        rotX = manualExplode ? 0.64 : 0.20;
-        rotY = manualExplode ? -0.48 : -0.14;
+        rotX = manualExplode ? 0.62 : 0.16;
+        rotY = manualExplode ? -0.38 : -0.10;
         render(0);
       }
     }
@@ -1189,7 +1476,6 @@
       if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
     }
 
-    // Drag-to-orbit 3D watch freely with finger or mouse
     canvas.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       dragging = true;
@@ -1210,13 +1496,13 @@
       const dy = e.clientY - lastPy;
       lastPx = e.clientX;
       lastPy = e.clientY;
-      dragOffY = Math.max(-1.45, Math.min(1.45, dragOffY + dx * 0.012));
-      dragOffX = Math.max(-0.85, Math.min(0.85, dragOffX + dy * 0.010));
-      velY = dx * 0.22;
-      velX = dy * 0.18;
+      dragOffY = Math.max(-1.15, Math.min(1.15, dragOffY + dx * 0.011));
+      dragOffX = Math.max(-0.78, Math.min(0.78, dragOffX + dy * 0.009));
+      velY = dx * 0.20;
+      velX = dy * 0.16;
       if (reducedMotion) {
-        rotX = 0.22 + dragOffX;
-        rotY = -0.18 + dragOffY;
+        rotX = 0.16 + dragOffX;
+        rotY = -0.10 + dragOffY;
         render(0);
       }
     });
@@ -1238,7 +1524,7 @@
 
     window.addEventListener("scroll", () => {
       scrollYCur = window.scrollY || 0;
-      if (scrollYCur > 12) entranceActive = false;
+      if (scrollYCur > 10) entranceActive = false;
     }, { passive: true });
     window.addEventListener("resize", () => { resize(); if (reducedMotion) render(0); }, { passive: true });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });

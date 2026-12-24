@@ -309,15 +309,16 @@ async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
         assert "<style>" in text
         assert "runOptimistic" in text
         assert "ambient-stage" in text
+        assert "studio-glow" in text
         assert "bg3dCanvas" in text
         assert "watch3dCanvas" in text
         assert "fx3dCanvas" in text
         assert "createWatch3DEngine" in text
+        assert "makeMetallicConic" in text
         assert "watchExplodeBtn" in text
         assert "horology" in text
         assert "heroCard" in text
         assert "hero-plate" in text
-        assert "heroFloat3d" in text
         assert "applyPalette" in text
         assert "spawnSparkleBurst" in text
         assert '<link rel="stylesheet"' not in text
