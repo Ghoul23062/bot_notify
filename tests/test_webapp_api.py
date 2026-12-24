@@ -304,12 +304,15 @@ async def test_inlined_gzip_bundle_and_smart_ai_gatekeeper(monkeypatch):
         assert resp.status == 200
         assert resp.headers.get("Content-Encoding") == "gzip"
         _, wire_gzip = _get_inlined_webapp_bundle()
-        assert len(wire_gzip) < 35000, f"Gzipped bundle too large: {len(wire_gzip)} bytes"
+        assert len(wire_gzip) < 45000, f"Gzipped bundle too large: {len(wire_gzip)} bytes"
         text = await resp.text()
         assert "<style>" in text
         assert "runOptimistic" in text
         assert "ambient-stage" in text
-        assert "orbit-ring" in text
+        assert "bg3dCanvas" in text
+        assert "hero3dCanvas" in text
+        assert "fx3dCanvas" in text
+        assert "createHero3DEngine" in text
         assert "heroCard" in text
         assert "hero-plate" in text
         assert "heroFloat3d" in text

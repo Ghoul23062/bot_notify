@@ -9,10 +9,30 @@
 
   const PALETTE_ORDER = ["aurora", "obsidian", "sunset", "porcelain"];
   const PALETTES = {
-    aurora: { header: "#050810", bg: "#050810", light: false, sparks: ["#22d3ee", "#34d399", "#f472b6", "#f8fafc"] },
-    obsidian: { header: "#000000", bg: "#000000", light: false, sparks: ["#fbbf24", "#f59e0b", "#fb7185", "#fffbeb"] },
-    sunset: { header: "#0f0714", bg: "#0f0714", light: false, sparks: ["#f472b6", "#fb923c", "#c084fc", "#fdf4ff"] },
-    porcelain: { header: "#eef4f9", bg: "#eef4f9", light: true, sparks: ["#0284c7", "#059669", "#e11d48", "#fbbf24"] },
+    aurora: {
+      header: "#050810", bg: "#050810", light: false,
+      sparks: ["#22d3ee", "#34d399", "#f472b6", "#f8fafc"],
+      c1: [34, 211, 238], c2: [52, 211, 153], c3: [244, 114, 182],
+      edge: [224, 248, 255], ringBg: "rgba(148, 210, 235, 0.20)", isLight: false,
+    },
+    obsidian: {
+      header: "#000000", bg: "#000000", light: false,
+      sparks: ["#fbbf24", "#f59e0b", "#fb7185", "#fffbeb"],
+      c1: [251, 191, 36], c2: [245, 158, 11], c3: [251, 113, 133],
+      edge: [255, 246, 210], ringBg: "rgba(251, 191, 36, 0.20)", isLight: false,
+    },
+    sunset: {
+      header: "#0f0714", bg: "#0f0714", light: false,
+      sparks: ["#f472b6", "#fb923c", "#c084fc", "#fdf4ff"],
+      c1: [244, 114, 182], c2: [251, 146, 60], c3: [192, 132, 252],
+      edge: [255, 234, 252], ringBg: "rgba(244, 114, 182, 0.22)", isLight: false,
+    },
+    porcelain: {
+      header: "#eef4f9", bg: "#eef4f9", light: true,
+      sparks: ["#0284c7", "#059669", "#e11d48", "#fbbf24"],
+      c1: [2, 132, 199], c2: [16, 185, 129], c3: [225, 29, 72],
+      edge: [255, 255, 255], ringBg: "rgba(15, 23, 42, 0.14)", isLight: true,
+    },
   };
 
   const UI_STRINGS = {
@@ -202,6 +222,9 @@
   let isPointerTilting = false;
   let previewTimer = null;
   let toastTimer = null;
+  let hero3d = null;
+  let bg3d = null;
+  let fx3d = null;
 
   const $ = (id) => document.getElementById(id);
   const reducedMotion = Boolean(
@@ -259,38 +282,748 @@
     document.querySelectorAll("#paletteGrid .palette-card").forEach((card) => {
       card.classList.toggle("active", card.dataset.palette === target);
     });
+
+    if (hero3d) hero3d.setPalette(target);
+    if (bg3d) bg3d.setPalette(target);
   }
 
-  // --- 3D Particle Sparkle Burst ---
-  function spawnSparkleBurst(clientX, clientY, count = 12) {
-    if (reducedMotion) return;
-    const layer = $("fxLayer");
-    if (!layer) return;
+  // =========================================================================
+  // Real-Time Zero-Dependency 3D Spatial Engine (Hero Core, Backdrop, Confetti)
+  // =========================================================================
 
-    const paletteColors = (PALETTES[currentPalette] || PALETTES.aurora).sparks;
-    for (let i = 0; i < count; i++) {
-      const p = document.createElement("span");
-      p.className = "fx-particle";
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const dist = 34 + Math.random() * 54;
-      const dx = Math.cos(angle) * dist;
-      const dy = Math.sin(angle) * dist - 12;
-      const rot = (Math.random() > 0.5 ? 1 : -1) * (160 + Math.random() * 200);
-      const size = 5 + Math.random() * 5;
+  function mixRgb(a, b, t) {
+    const k = Math.max(0, Math.min(1, t));
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * k),
+      Math.round(a[1] + (b[1] - a[1]) * k),
+      Math.round(a[2] + (b[2] - a[2]) * k),
+    ];
+  }
 
-      p.style.left = `${clientX}px`;
-      p.style.top = `${clientY}px`;
-      p.style.width = `${size}px`;
-      p.style.height = `${size}px`;
-      p.style.borderRadius = i % 2 === 0 ? "50%" : "2px";
-      p.style.background = paletteColors[i % paletteColors.length];
-      p.style.boxShadow = `0 0 8px ${paletteColors[i % paletteColors.length]}`;
-      p.style.setProperty("--dx", `${dx.toFixed(1)}px`);
-      p.style.setProperty("--dy", `${dy.toFixed(1)}px`);
-      p.style.setProperty("--rot", `${rot.toFixed(0)}deg`);
-      layer.appendChild(p);
-      setTimeout(() => p.remove(), 650);
+  function rgbStr(c, alpha = 1) {
+    return `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+  }
+
+  function rot3D(x, y, z, rx, ry, rz = 0) {
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+
+    const y1 = y * cx - z * sx;
+    const z1 = y * sx + z * cx;
+    const x2 = x * cy + z1 * sy;
+    const z2 = -x * sy + z1 * cy;
+    if (rz === 0) return [x2, y1, z2];
+    const x3 = x2 * cz - y1 * sz;
+    const y3 = x2 * sz + y1 * cz;
+    return [x3, y3, z2];
+  }
+
+  function project3D(x, y, z, cx, cy, fov, camDist) {
+    const denom = Math.max(0.25, camDist + z);
+    const scale = fov / denom;
+    return { sx: cx + x * scale, sy: cy + y * scale, scale, z };
+  }
+
+  function buildIcosahedron(radius = 1) {
+    const phi = (1 + Math.sqrt(5)) / 2;
+    const raw = [
+      [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+      [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+      [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
+    ];
+    const verts = raw.map(([x, y, z]) => {
+      const len = Math.hypot(x, y, z);
+      return [(x / len) * radius, (y / len) * radius, (z / len) * radius];
+    });
+    const faces = [
+      [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+      [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+      [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+    ];
+    return { verts, faces };
+  }
+
+  function buildOctahedron(radius = 1) {
+    const verts = [
+      [radius, 0, 0], [-radius, 0, 0],
+      [0, radius, 0], [0, -radius, 0],
+      [0, 0, radius], [0, 0, -radius],
+    ];
+    const faces = [
+      [0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0],
+      [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5],
+    ];
+    return { verts, faces };
+  }
+
+  function createFx3DEngine(canvas) {
+    if (!canvas) return null;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    let dpr = 1;
+    let w = 0, h = 0;
+    let particles = [];
+    let rafId = 0;
+    let lastTs = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+
+    function spawn(clientX, clientY, count = 16) {
+      if (reducedMotion) return;
+      if (!w || !h) resize();
+      const pal = PALETTES[currentPalette] || PALETTES.aurora;
+      const baseColors = [pal.c1, pal.c2, pal.c3, pal.edge];
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = 135 + Math.random() * 210;
+        const col = baseColors[i % baseColors.length];
+        particles.push({
+          x: clientX,
+          y: clientY,
+          z: (Math.random() - 0.5) * 30,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (95 + Math.random() * 110),
+          vz: (Math.random() - 0.5) * 260,
+          rx: Math.random() * Math.PI * 2,
+          ry: Math.random() * Math.PI * 2,
+          vrx: (Math.random() - 0.5) * 14,
+          vry: (Math.random() - 0.5) * 14,
+          size: 4.5 + Math.random() * 5.2,
+          life: 0,
+          maxLife: 0.72 + Math.random() * 0.36,
+          col,
+        });
+      }
+
+      if (!rafId) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    function frame(ts) {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+      ctx.clearRect(0, 0, w, h);
+
+      const alive = [];
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) continue;
+
+        p.vy += 430 * dt;
+        p.vx *= 0.985;
+        p.vz *= 0.985;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.rx += p.vrx * dt;
+        p.ry += p.vry * dt;
+
+        const t = p.life / p.maxLife;
+        const alpha = (1 - t) * (1 - t);
+        const persp = 420 / Math.max(120, 420 + p.z);
+        const s = p.size * persp * (1 - t * 0.25);
+
+        // Build 3D rotating crystal diamond quad
+        const raw = [[0, -1.35, 0], [0.85, 0, 0.22], [0, 1.35, 0], [-0.85, 0, -0.22]];
+        const pts = raw.map(([vx, vy, vz]) => {
+          const [rx, ry, rz] = rot3D(vx * s, vy * s, vz * s, p.rx, p.ry, 0);
+          return [p.x + rx, p.y + ry, rz];
+        });
+
+        const normalZ = Math.cos(p.rx) * Math.cos(p.ry);
+        const spec = Math.max(0, Math.abs(normalZ));
+        const faceCol = mixRgb(p.col, [255, 255, 255], spec * 0.55);
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        ctx.lineTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(pts[3][0], pts[3][1]);
+        ctx.closePath();
+        ctx.fillStyle = rgbStr(faceCol, alpha * 0.95);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.65})`;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+
+        alive.push(p);
+      }
+
+      particles = alive;
+      if (particles.length > 0) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        rafId = 0;
+        ctx.clearRect(0, 0, w, h);
+      }
+    }
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+    return { spawn };
+  }
+
+  function createBg3DEngine(canvas) {
+    if (!canvas) return null;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    const mesh = buildOctahedron(1);
+    let pal = PALETTES[currentPalette] || PALETTES.aurora;
+    let dpr = 1;
+    let w = 0, h = 0;
+    let rafId = 0;
+    let lastTs = 0;
+    let scrollTarget = 0;
+    let scrollCur = 0;
+
+    const shapes = Array.from({ length: 16 }, (_, i) => ({
+      x: (Math.random() - 0.5) * 2.5,
+      y: (Math.random() - 0.5) * 2.9,
+      z: 0.6 + Math.random() * 2.4,
+      size: 0.08 + Math.random() * 0.14,
+      rx: Math.random() * Math.PI * 2,
+      ry: Math.random() * Math.PI * 2,
+      rz: Math.random() * Math.PI * 2,
+      vrx: (Math.random() - 0.5) * 0.38,
+      vry: (Math.random() - 0.5) * 0.45,
+      bobAmp: 0.06 + Math.random() * 0.10,
+      bobSpd: 0.35 + Math.random() * 0.55,
+      phase: Math.random() * Math.PI * 2,
+      kind: i % 3,
+    }));
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawFrame(timeSec) {
+      ctx.clearRect(0, 0, w, h);
+      const fov = Math.min(w, h) * 0.92;
+      const cx = w * 0.5;
+      const cy = h * 0.46;
+      scrollCur += (scrollTarget - scrollCur) * 0.08;
+
+      const sorted = shapes
+        .map((s) => ({
+          s,
+          yOff: s.y + Math.sin(timeSec * s.bobSpd + s.phase) * s.bobAmp - (scrollCur * 0.00075) / (s.z * 0.65),
+        }))
+        .sort((a, b) => b.s.z - a.s.z);
+
+      for (let i = 0; i < sorted.length; i++) {
+        const { s, yOff } = sorted[i];
+        const wrappedY = ((yOff + 1.9) % 3.8 + 3.8) % 3.8 - 1.9;
+        const baseCol = s.kind === 0 ? pal.c1 : s.kind === 1 ? pal.c2 : pal.c3;
+        const depthFade = Math.max(0.14, Math.min(0.68, 1.05 - s.z * 0.28));
+
+        const tVerts = mesh.verts.map(([vx, vy, vz]) => {
+          const [rx, ry, rz] = rot3D(vx * s.size, vy * s.size, vz * s.size, s.rx, s.ry, s.rz);
+          return [s.x + rx, wrappedY + ry, s.z + rz];
+        });
+
+        const faces = mesh.faces
+          .map((f) => {
+            const v0 = tVerts[f[0]], v1 = tVerts[f[1]], v2 = tVerts[f[2]];
+            const e1 = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
+            const e2 = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
+            const nx = e1[1] * e2[2] - e1[2] * e2[1];
+            const ny = e1[2] * e2[0] - e1[0] * e2[2];
+            const nz = e1[0] * e2[1] - e1[1] * e2[0];
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            const light = Math.max(0, (-0.35 * nx - 0.65 * ny - 0.65 * nz) / nLen);
+            return {
+              p0: project3D(v0[0], v0[1], v0[2], cx, cy, fov, 1.9),
+              p1: project3D(v1[0], v1[1], v1[2], cx, cy, fov, 1.9),
+              p2: project3D(v2[0], v2[1], v2[2], cx, cy, fov, 1.9),
+              depth: (v0[2] + v1[2] + v2[2]) / 3,
+              light,
+              nz: nz / nLen,
+            };
+          })
+          .sort((a, b) => b.depth - a.depth);
+
+        for (let k = 0; k < faces.length; k++) {
+          const fc = faces[k];
+          if (fc.nz > 0.15) continue;
+          const fillAlpha = depthFade * (pal.isLight ? 0.14 : 0.16) * (0.45 + fc.light * 0.9);
+          const edgeAlpha = depthFade * (pal.isLight ? 0.24 : 0.28);
+          ctx.beginPath();
+          ctx.moveTo(fc.p0.sx, fc.p0.sy);
+          ctx.lineTo(fc.p1.sx, fc.p1.sy);
+          ctx.lineTo(fc.p2.sx, fc.p2.sy);
+          ctx.closePath();
+          ctx.fillStyle = rgbStr(mixRgb(baseCol, pal.edge, fc.light * 0.35), fillAlpha);
+          ctx.fill();
+          ctx.strokeStyle = rgbStr(baseCol, edgeAlpha);
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function loop(ts) {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+      for (let i = 0; i < shapes.length; i++) {
+        shapes[i].rx += shapes[i].vrx * dt;
+        shapes[i].ry += shapes[i].vry * dt;
+      }
+      drawFrame(ts / 1000);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function start() {
+      if (reducedMotion || rafId) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    resize();
+    drawFrame(0);
+    window.addEventListener("resize", () => { resize(); if (reducedMotion) drawFrame(0); }, { passive: true });
+    window.addEventListener("scroll", () => { scrollTarget = window.scrollY || 0; }, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+    start();
+
+    return {
+      setPalette(name) {
+        pal = PALETTES[name] || PALETTES.aurora;
+        if (reducedMotion) drawFrame(0);
+      },
+    };
+  }
+
+  function createHero3DEngine(canvas) {
+    if (!canvas) return null;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    const ico = buildIcosahedron(0.84);
+    let pal = PALETTES[currentPalette] || PALETTES.aurora;
+    let progress = 0;
+    let progressTarget = 0;
+
+    let rotX = 0.42;
+    let rotY = 0.25;
+    let velX = 0;
+    let velY = 0.48;
+    let dragging = false;
+    let pointerId = null;
+    let lastPx = 0, lastPy = 0;
+    let downPx = 0, downPy = 0, downTime = 0;
+
+    let pulseEnergy = 0;
+    let shockwaves = [];
+    let rafId = 0;
+    let lastTs = 0;
+    let size = 118;
+    let dpr = 1;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      size = rect.width || 118;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(size * dpr));
+      canvas.height = Math.max(1, Math.round(size * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function addRingSegments(drawList, cx, cy, fov, camDist, radius, segs, rRx, rRy, rRz, colorFn, widthBase) {
+      let prevPt = null;
+      for (let i = 0; i <= segs; i++) {
+        const ang = (Math.PI * 2 * i) / segs - Math.PI / 2;
+        const px = Math.cos(ang) * radius;
+        const py = Math.sin(ang) * radius;
+        const [rx, ry, rz] = rot3D(px, py, 0, rRx, rRy, rRz);
+        const pt = project3D(rx, ry, rz, cx, cy, fov, camDist);
+        if (prevPt) {
+          const zAvg = (prevPt.z + pt.z) * 0.5;
+          const style = colorFn((i - 0.5) / segs, zAvg);
+          if (style) {
+            drawList.push({
+              z: zAvg,
+              draw() {
+                ctx.beginPath();
+                ctx.moveTo(prevPt.sx, prevPt.sy);
+                ctx.lineTo(pt.sx, pt.sy);
+                ctx.strokeStyle = style.color;
+                ctx.lineWidth = Math.max(0.8, widthBase * ((prevPt.scale + pt.scale) * 0.5 / (fov / camDist)));
+                ctx.lineCap = "round";
+                if (style.glow) {
+                  ctx.shadowColor = style.glow;
+                  ctx.shadowBlur = style.blur || 6;
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+              },
+            });
+          }
+        }
+        prevPt = pt;
+      }
+    }
+
+    function render(timeSec) {
+      ctx.clearRect(0, 0, size, size);
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const fov = size * 1.48;
+      const camDist = 3.85;
+
+      // Soft ambient aura behind the 3D crystal
+      const auraCol = progress > 0.98 ? pal.c2 : pal.c1;
+      const auraR = size * (0.43 + pulseEnergy * 0.08);
+      const aura = ctx.createRadialGradient(cx, cy, size * 0.05, cx, cy, auraR);
+      aura.addColorStop(0, rgbStr(auraCol, pal.isLight ? 0.22 : 0.34 + pulseEnergy * 0.2));
+      aura.addColorStop(0.55, rgbStr(pal.c3, pal.isLight ? 0.08 : 0.10));
+      aura.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawList = [];
+
+      // 1. Transform 20-face crystal icosahedron
+      const breathe = 1 + Math.sin(timeSec * 2.1) * 0.03 + pulseEnergy * 0.12;
+      const tVerts = ico.verts.map(([x, y, z]) => {
+        const [rx, ry, rz] = rot3D(x * breathe, y * breathe, z * breathe, rotX, rotY, timeSec * 0.14);
+        return [rx, ry, rz];
+      });
+      const pVerts = tVerts.map(([x, y, z]) => project3D(x, y, z, cx, cy, fov, camDist));
+
+      // Light vectors (key top-left-front, rim bottom-right-back)
+      const lx = -0.45, ly = -0.62, lz = -0.64;
+      const hx = -0.25, hy = -0.35, hz = -0.90;
+
+      for (let i = 0; i < ico.faces.length; i++) {
+        const [a, b, c] = ico.faces[i];
+        const v0 = tVerts[a], v1 = tVerts[b], v2 = tVerts[c];
+        const e1x = v1[0] - v0[0], e1y = v1[1] - v0[1], e1z = v1[2] - v0[2];
+        const e2x = v2[0] - v0[0], e2y = v2[1] - v0[1], e2z = v2[2] - v0[2];
+        let nx = e1y * e2z - e1z * e2y;
+        let ny = e1z * e2x - e1x * e2z;
+        let nz = e1x * e2y - e1y * e2x;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nLen; ny /= nLen; nz /= nLen;
+
+        const zAvg = (v0[2] + v1[2] + v2[2]) / 3;
+        const isFront = nz < 0;
+        const p0 = pVerts[a], p1 = pVerts[b], p2 = pVerts[c];
+
+        // Blinn-Phong diffuse + specular + rim
+        const diff = Math.max(0, nx * lx + ny * ly + nz * lz);
+        const spec = Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 14);
+        const rim = Math.pow(1 - Math.abs(nz), 2.2);
+        const baseColor = mixRgb(pal.c1, pal.c2, progress * 0.85);
+        const rimColor = mixRgb(pal.c3, baseColor, 0.35);
+
+        const shaded = mixRgb(
+          mixRgb(baseColor, rimColor, rim * 0.55),
+          pal.edge,
+          Math.min(1, spec * 0.92 + diff * 0.28 + pulseEnergy * 0.22)
+        );
+        const alpha = isFront
+          ? (pal.isLight ? 0.52 + diff * 0.32 : 0.44 + diff * 0.38 + spec * 0.16)
+          : (pal.isLight ? 0.12 : 0.15);
+
+        drawList.push({
+          z: zAvg,
+          draw() {
+            ctx.beginPath();
+            ctx.moveTo(p0.sx, p0.sy);
+            ctx.lineTo(p1.sx, p1.sy);
+            ctx.lineTo(p2.sx, p2.sy);
+            ctx.closePath();
+            ctx.fillStyle = rgbStr(shaded, Math.min(0.95, alpha));
+            ctx.fill();
+            if (isFront) {
+              ctx.strokeStyle = rgbStr(pal.edge, pal.isLight ? 0.52 : 0.38 + spec * 0.45);
+              ctx.lineWidth = 0.85;
+              ctx.stroke();
+            }
+          },
+        });
+      }
+
+      // 2. Inner Glowing Energy Core Sphere at (0,0,0)
+      drawList.push({
+        z: 0,
+        draw() {
+          const coreR = size * (0.115 + progress * 0.03 + Math.sin(timeSec * 3.4) * 0.012 + pulseEnergy * 0.04);
+          const cg = ctx.createRadialGradient(cx - coreR * 0.28, cy - coreR * 0.28, coreR * 0.1, cx, cy, coreR);
+          cg.addColorStop(0, "rgba(255,255,255,0.95)");
+          cg.addColorStop(0.45, rgbStr(mixRgb(pal.c1, pal.c2, progress), 0.82));
+          cg.addColorStop(1, rgbStr(pal.c3, 0));
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+          ctx.fill();
+        },
+      });
+
+      // 3. Back/Front Z-sorted Gyroscopic Orbital Ring 1
+      addRingSegments(
+        drawList, cx, cy, fov, camDist,
+        1.14, 28,
+        1.12 + Math.sin(timeSec * 0.55) * 0.14, -0.35 + timeSec * 0.35, 0.22,
+        (_u, z) => ({
+          color: rgbStr(z < 0 ? pal.c1 : pal.c3, z < 0 ? 0.80 : 0.28),
+          glow: z < 0 ? rgbStr(pal.c1, 0.65) : null,
+          blur: 5,
+        }),
+        1.8
+      );
+
+      // 4. Back/Front Z-sorted Gyroscopic Orbital Ring 2
+      addRingSegments(
+        drawList, cx, cy, fov, camDist,
+        1.27, 28,
+        -0.96, 0.62 - timeSec * 0.28, -0.45,
+        (_u, z) => ({
+          color: rgbStr(z < 0 ? pal.c3 : pal.c2, z < 0 ? 0.68 : 0.22),
+          glow: z < 0 ? rgbStr(pal.c3, 0.55) : null,
+          blur: 4,
+        }),
+        1.35
+      );
+
+      // 5. Volumetric 3D Progress Halo (fills 0% -> 100%)
+      addRingSegments(
+        drawList, cx, cy, fov, camDist,
+        1.42, 36,
+        0.34 + rotX * 0.22, rotY * 0.24, 0,
+        (u, z) => {
+          const active = u <= progress;
+          if (!active) {
+            return { color: pal.ringBg, glow: null };
+          }
+          const col = mixRgb(pal.c1, pal.c2, u);
+          return {
+            color: rgbStr(col, z < 0 ? 0.98 : 0.72),
+            glow: rgbStr(col, 0.8),
+            blur: 8,
+          };
+        },
+        4.2
+      );
+
+      // Hot spark at progress ring tip when 0 < progress < 1
+      if (progress > 0.015 && progress < 0.995) {
+        const ang = Math.PI * 2 * progress - Math.PI / 2;
+        const [tx, ty, tz] = rot3D(
+          Math.cos(ang) * 1.42, Math.sin(ang) * 1.42, 0,
+          0.34 + rotX * 0.22, rotY * 0.24, 0
+        );
+        const tp = project3D(tx, ty, tz, cx, cy, fov, camDist);
+        drawList.push({
+          z: tz - 0.02,
+          draw() {
+            ctx.beginPath();
+            ctx.arc(tp.sx, tp.sy, 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.shadowColor = rgbStr(pal.c2, 1);
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          },
+        });
+      }
+
+      // 6. 3 Orbiting 3D Glossy Satellite Spheres
+      const sats = [
+        { r: 1.14, a: timeSec * 1.35, rRx: 1.12 + Math.sin(timeSec * 0.55) * 0.14, rRy: -0.35 + timeSec * 0.35, rRz: 0.22, rad: 3.8, col: pal.c1 },
+        { r: 1.27, a: -timeSec * 1.05 + 2.1, rRx: -0.96, rRy: 0.62 - timeSec * 0.28, rRz: -0.45, rad: 3.1, col: pal.c3 },
+        { r: 1.04, a: timeSec * 0.85 + 4.2, rRx: 0.55, rRy: 1.1 + timeSec * 0.4, rRz: 0.65, rad: 2.9, col: pal.c2 },
+      ];
+      for (const st of sats) {
+        const [sx, sy, sz] = rot3D(Math.cos(st.a) * st.r, Math.sin(st.a) * st.r, 0, st.rRx, st.rRy, st.rRz);
+        const sp = project3D(sx, sy, sz, cx, cy, fov, camDist);
+        const rad = st.rad * (sp.scale / (fov / camDist));
+        drawList.push({
+          z: sz,
+          draw() {
+            const sg = ctx.createRadialGradient(sp.sx - rad * 0.3, sp.sy - rad * 0.35, rad * 0.1, sp.sx, sp.sy, rad);
+            sg.addColorStop(0, "#ffffff");
+            sg.addColorStop(0.5, rgbStr(st.col, 0.96));
+            sg.addColorStop(1, rgbStr(mixRgb(st.col, [0, 0, 0], 0.45), 0.9));
+            ctx.beginPath();
+            ctx.arc(sp.sx, sp.sy, rad, 0, Math.PI * 2);
+            ctx.fillStyle = sg;
+            ctx.shadowColor = rgbStr(st.col, 0.85);
+            ctx.shadowBlur = sz < 0 ? 9 : 4;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          },
+        });
+      }
+
+      // Depth-sort back to front and paint!
+      drawList.sort((a, b) => b.z - a.z);
+      for (let i = 0; i < drawList.length; i++) {
+        drawList[i].draw();
+      }
+
+      // Expanding 3D Shockwave Rings
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        const alpha = Math.max(0, 1 - sw.t);
+        const r = size * (0.24 + sw.t * 0.48);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, 0.56);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.strokeStyle = rgbStr(sw.col, alpha * 0.9);
+        ctx.lineWidth = Math.max(0.8, 3.2 * (1 - sw.t));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function loop(ts) {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+
+      progress += (progressTarget - progress) * Math.min(1, dt * 6.5);
+      pulseEnergy *= Math.pow(0.08, dt);
+
+      if (!dragging) {
+        rotY += velY * dt;
+        rotX += velX * dt;
+        const baseVelY = 0.52 + pulseEnergy * 1.4;
+        velY += (baseVelY - velY) * Math.min(1, dt * 2.2);
+        velX *= Math.pow(0.22, dt);
+        rotX += (0.42 - rotX) * Math.min(1, dt * 0.9);
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        shockwaves[i].t += dt * 1.85;
+        if (shockwaves[i].t >= 1) shockwaves.splice(i, 1);
+      }
+
+      render(ts / 1000);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function start() {
+      if (reducedMotion || rafId) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function pulse(strong = false) {
+      pulseEnergy = Math.min(1.4, pulseEnergy + (strong ? 1.15 : 0.65));
+      velY += strong ? 6.2 : 2.6;
+      shockwaves.push({ t: 0, col: strong ? pal.c2 : pal.c1 });
+      if (reducedMotion) render(0);
+    }
+
+    function celebrate() {
+      pulse(true);
+      shockwaves.push({ t: -0.14, col: pal.c3 });
+      const rect = canvas.getBoundingClientRect();
+      if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 26);
+    }
+
+    // Finger & mouse drag-to-spin physics
+    canvas.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      dragging = true;
+      pointerId = e.pointerId;
+      lastPx = downPx = e.clientX;
+      lastPy = downPy = e.clientY;
+      downTime = performance.now();
+      velX = 0;
+      velY = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!dragging || e.pointerId !== pointerId) return;
+      e.stopPropagation();
+      const dx = e.clientX - lastPx;
+      const dy = e.clientY - lastPy;
+      lastPx = e.clientX;
+      lastPy = e.clientY;
+      rotY += dx * 0.018;
+      rotX += dy * 0.018;
+      velY = dx * 0.55;
+      velX = dy * 0.55;
+      if (reducedMotion) render(0);
+    });
+
+    function endDrag(e) {
+      if (!dragging || e.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      const dist = Math.hypot(e.clientX - downPx, e.clientY - downPy);
+      if (performance.now() - downTime < 230 && dist < 9) {
+        haptic("medium");
+        pulse(false);
+        const rect = canvas.getBoundingClientRect();
+        if (fx3d) fx3d.spawn(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
+      }
+    }
+
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    resize();
+    render(0);
+    window.addEventListener("resize", () => { resize(); if (reducedMotion) render(0); }, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+    start();
+
+    return {
+      setProgress(p) {
+        progressTarget = Math.max(0, Math.min(1, p));
+        if (reducedMotion) {
+          progress = progressTarget;
+          render(0);
+        }
+      },
+      setPalette(name) {
+        pal = PALETTES[name] || PALETTES.aurora;
+        if (reducedMotion) render(0);
+      },
+      pulse,
+      celebrate,
+    };
+  }
+
+  // --- 3D Tumbling Crystal Confetti Burst ---
+  function spawnSparkleBurst(clientX, clientY, count = 14) {
+    if (reducedMotion || !fx3d) return;
+    fx3d.spawn(clientX, clientY, count);
   }
 
   // --- Interactive 3D Hero Tilt (Pointer + Touch + Subtle Gyroscope) ---
@@ -322,7 +1055,10 @@
       setHeroTilt(0, 0, 28, 18);
     };
 
+    const isHeroCanvas = (target) => target && (target.id === "hero3dCanvas" || (target.closest && target.closest(".hero-3d-viewport")));
+
     card.addEventListener("pointermove", (e) => {
+      if (isHeroCanvas(e.target)) return;
       if (e.pointerType === "mouse" || e.buttons > 0 || e.pressure > 0) {
         isPointerTilting = true;
         updateFromPoint(e.clientX, e.clientY);
@@ -335,6 +1071,7 @@
     card.addEventListener(
       "touchstart",
       (e) => {
+        if (isHeroCanvas(e.target)) return;
         if (!e.touches || !e.touches.length) return;
         isPointerTilting = true;
         const touch = e.touches[0];
@@ -345,6 +1082,7 @@
     card.addEventListener(
       "touchmove",
       (e) => {
+        if (isHeroCanvas(e.target)) return;
         if (!e.touches || !e.touches.length) return;
         isPointerTilting = true;
         const touch = e.touches[0];
@@ -514,10 +1252,13 @@
     const totalToday = st.today_total_count;
     const doneToday = st.completed_today_count;
     const pct = totalToday === 0 ? 0 : Math.min(100, Math.round((doneToday / totalToday) * 100));
-    const circumference = 194.78;
-    const offset = circumference - (pct / 100) * circumference;
-    $("progressArc").style.strokeDashoffset = String(offset);
+    const arcEl = $("progressArc");
+    if (arcEl) {
+      const circumference = 194.78;
+      arcEl.style.strokeDashoffset = String(circumference - (pct / 100) * circumference);
+    }
     $("ringPercent").textContent = `${pct}%`;
+    if (hero3d) hero3d.setProgress(pct / 100);
 
     const heroCard = $("heroCard");
     if (heroCard) {
@@ -795,18 +1536,17 @@
         haptic("success");
 
         if (completing) {
-          spawnSparkleBurst(cx, cy, 12);
+          spawnSparkleBurst(cx, cy, 14);
+          if (hero3d) hero3d.pulse(false);
         }
 
         const wasRemainingOne = appState.stats.today_remaining_count === 1 && r.is_today && completing;
         showToast(wasRemainingOne ? L().toastAllDone : completing ? L().toastDone : L().toastRestored);
 
         if (wasRemainingOne) {
-          const arcEl = $("progressArc");
-          if (arcEl) {
-            const ar = arcEl.getBoundingClientRect();
-            setTimeout(() => spawnSparkleBurst(ar.left + ar.width / 2, ar.top + ar.height / 2, 20), 120);
-          }
+          setTimeout(() => {
+            if (hero3d) hero3d.celebrate();
+          }, 120);
         }
 
         runOptimistic(
@@ -1439,6 +2179,10 @@
   // --- Instant Cache Boot + Background Revalidation ---
 
   async function init() {
+    fx3d = createFx3DEngine($("fx3dCanvas"));
+    bg3d = createBg3DEngine($("bg3dCanvas"));
+    hero3d = createHero3DEngine($("hero3dCanvas"));
+
     applyTelegramTheme();
     bindEvents();
 
@@ -1454,6 +2198,7 @@
       $("splash").classList.add("hidden");
       $("appShell").classList.remove("hidden");
       renderAll();
+      if (hero3d) hero3d.setPalette(currentPalette);
     }
 
     try {
@@ -1464,6 +2209,10 @@
         $("splash").classList.add("hidden");
         $("appShell").classList.remove("hidden");
         renderAll();
+        if (hero3d) {
+          // Ensure canvas re-measures once appShell becomes visible
+          requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+        }
       }
       setInterval(tickLiveClock, 15000);
     } catch (_) {

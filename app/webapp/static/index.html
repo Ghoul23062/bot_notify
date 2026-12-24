@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light" />
   <title>bot_notify — Smart Reminders</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/styles.css?v=4" />
+  <link rel="stylesheet" href="/app/styles.css?v=5" />
 </head>
 <body>
   <!-- Ambient 3D Background Stage -->
@@ -15,6 +15,7 @@
     <div class="ambient-orb orb-2"></div>
     <div class="ambient-orb orb-3"></div>
     <div class="spatial-grid"></div>
+    <canvas id="bg3dCanvas" class="bg-3d-canvas"></canvas>
   </div>
 
   <!-- 3D Gyroscope Loading Splash -->
@@ -64,22 +65,10 @@
           <div class="hero-plate" aria-hidden="true">
             <div class="hero-glare"></div>
           </div>
-          <div class="hero-ring-wrap">
-            <div class="orbit-ring" aria-hidden="true"></div>
-            <div class="orbit-ring orbit-ring-2" aria-hidden="true"></div>
-            <svg class="progress-ring" width="80" height="80" viewBox="0 0 76 76" aria-hidden="true">
-              <defs>
-                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="var(--ring-start)" />
-                  <stop offset="100%" stop-color="var(--ring-end)" />
-                </linearGradient>
-              </defs>
-              <circle class="ring-bg" cx="38" cy="38" r="31" />
-              <circle id="progressArc" class="ring-fg" cx="38" cy="38" r="31" stroke="url(#ringGrad)" stroke-dasharray="194.78" stroke-dashoffset="194.78" />
-            </svg>
-            <div class="ring-center">
-              <span id="ringPercent">0%</span>
-            </div>
+          <div class="hero-3d-viewport">
+            <canvas id="hero3dCanvas" class="hero-3d-canvas" width="240" height="240" aria-label="Interactive 3D progress core"></canvas>
+            <div class="hero-pct-badge"><span id="ringPercent">0%</span></div>
+            <span class="hero-3d-hint" aria-hidden="true">↻ 3D</span>
           </div>
           <div class="hero-stats">
             <h2 id="heroHeadline">План на сьогодні</h2>
@@ -359,12 +348,14 @@
     </form>
   </dialog>
 
-  <!-- 3D Particle Sparkle Effects Overlay -->
-  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
+  <!-- 3D Tumbling Crystal Confetti Effects Overlay -->
+  <div id="fxLayer" class="fx-layer" aria-hidden="true">
+    <canvas id="fx3dCanvas" class="fx-3d-canvas"></canvas>
+  </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app/app.js?v=4"></script>
+  <script src="/app/app.js?v=5"></script>
 </body>
 </html>
